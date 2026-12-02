@@ -28,7 +28,7 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261202-prod-heatmap2" />
+  <link rel="stylesheet" href="styles.css?v=20261202-sport-heatmap1" />
 </head>
 <body>
   <div class="web-login" id="webLoginGate" hidden>
@@ -164,6 +164,14 @@
         <button type="button" class="segmented__btn is-active" data-sport-period="week" role="tab" aria-selected="true">Неделя</button>
         <button type="button" class="segmented__btn" data-sport-period="month" role="tab" aria-selected="false">Месяц</button>
       </div>
+      <label class="sport-toggle" for="sportHideRun">
+        <span class="sport-toggle__text">
+          <span class="sport-toggle__title">Скрыть бег</span>
+          <span class="sport-toggle__hint">бег нужен только летом — прячем везде</span>
+        </span>
+        <input type="checkbox" id="sportHideRun" class="sport-toggle__input" role="switch" checked />
+        <span class="sport-toggle__track" aria-hidden="true"><span class="sport-toggle__thumb"></span></span>
+      </label>
       <div class="progress-strip" id="sportStrip" aria-label="Итог по спорту"></div>
       <div class="sport-detail-blocks" id="sportDetailBlocks" aria-label="Спорт по блокам"></div>
     </section>
@@ -806,10 +814,10 @@
     </div>
   </div>
 
-  <script src="charts.js?v=20261202-prod-heatmap2"></script>
+  <script src="charts.js?v=20261202-sport-heatmap1"></script>
   <script src="finance.js?v=20260821-export-name"></script>
   <script src="diary.js?v=20260817-diary-month-gap"></script>
   <script src="ledger.js?v=20261012-tax-years-only"></script>
-  <script src="app.js?v=20261202-prod-heatmap2"></script>
+  <script src="app.js?v=20261202-sport-heatmap1"></script>
 </body>
 </html>

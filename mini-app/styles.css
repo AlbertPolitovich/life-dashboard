@@ -11370,3 +11370,227 @@ body {
   font-size: 12px;
   color: var(--hint);
 }
+
+/* Спорт: тумблер «Скрыть бег» */
+.sport-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  position: relative;
+}
+
+.sport-toggle__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sport-toggle__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sport-toggle__hint {
+  font-size: 11px;
+  color: var(--hint);
+}
+
+.sport-toggle__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sport-toggle__track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: #cfd5de;
+  transition: background 0.15s;
+}
+
+.sport-toggle__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+
+.sport-toggle__input:checked + .sport-toggle__track {
+  background: var(--green);
+}
+
+.sport-toggle__input:checked + .sport-toggle__track .sport-toggle__thumb {
+  transform: translateX(18px);
+}
+
+/* Спорт: тепловая карта недели */
+.sport-heat {
+  display: grid;
+  grid-template-columns: minmax(54px, 1fr) repeat(7, 30px) 38px;
+  gap: 6px 3px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sport-heat__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--hint);
+}
+
+.sport-heat__name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.sport-heat__name--foot {
+  font-size: 10px;
+  color: var(--hint);
+  align-self: end;
+  padding-bottom: 2px;
+}
+
+.sport-heat__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #f2f4f7;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sport-heat__cell[style] {
+  background: color-mix(in srgb, var(--heat-c) var(--heat-t), #fff);
+  border-color: transparent;
+}
+
+.sport-heat__cell--hi {
+  color: #fff;
+}
+
+.sport-heat__cell--na {
+  background: repeating-linear-gradient(135deg, #e5e9f0 0 3px, #f2f4f7 3px 6px);
+}
+
+.sport-heat__total {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sport-heat__sum {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 56px;
+  font-size: 12px;
+}
+
+.sport-heat__sum b {
+  font-weight: 700;
+  margin-bottom: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sport-heat__sum i {
+  display: block;
+  width: 22px;
+  border-radius: 4px 4px 2px 2px;
+  background: #3b4252;
+}
+
+.sport-heat__sum--empty em,
+.sport-heat__sum--na b {
+  font-style: normal;
+}
+
+.sport-heat__sum--empty em {
+  font-size: 8px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--red);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sport-heat__sum--na b {
+  color: var(--hint);
+}
+
+.sport-heat__km {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+.sport-heat__km--none {
+  color: var(--hint);
+  font-weight: 400;
+}
+
+.sport-heat__lg--low {
+  background: color-mix(in srgb, var(--green) 28%, #fff);
+  border-color: transparent;
+}
+
+.sport-heat__lg--high {
+  background: var(--green);
+  border-color: transparent;
+}
+
+.sport-days {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0 2px;
+}
+
+.sport-days__chip {
+  flex: 1;
+  padding: 6px 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 8px;
+  background: #eceff3;
+  color: var(--hint);
+}
+
+.sport-days__chip--on {
+  background: #3b4252;
+  color: #fff;
+}
+
+.sport-stats-card {
+  margin-top: 12px;
+}

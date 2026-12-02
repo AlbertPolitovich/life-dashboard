@@ -406,6 +406,19 @@ function readKpiSportMetricIndex() {
   return 0;
 }
 
+const SPORT_HIDE_RUN_KEY = "lifeDashboard.sportHideRun";
+const SPORT_RUN_COLS = new Set([15, 16, 17, 18]);
+
+/** Бег нужен только летом: по умолчанию скрыт, пока пользователь не включил явно. */
+function readSportHideRun() {
+  try {
+    if (localStorage.getItem(SPORT_HIDE_RUN_KEY) === "0") return false;
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
 /** 3-я KPI-карточка на home: Вчера → Неделя → Месяц. */
 const KPI_ROUTINE_PERIODS = [
   { id: "yesterday", title: "Вчера" },
@@ -509,6 +522,9 @@ const state = {
   productivityPeriod: "week",
   productivityDetailMonthKey: null,
   sportPeriod: "week",
+  sportHideRun: readSportHideRun(),
+  sportView: null,
+  sportWeekDays: null,
   sportDetailMonthKey: null,
   sportStats: null,
   productivityStats: null,
@@ -5003,7 +5019,7 @@ function formatSportDetailValue(row) {
   return n % 1 === 0 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
 }
 
-function renderSportDetailBarRow(row, blockColor) {
+function renderSportDetailBarRow(row) {
   const label = row.displayLabel || row.label || "—";
   const factStr = formatSportDetailValue(row);
   const goal = Number(row.goal) || 0;
@@ -5018,20 +5034,27 @@ function renderSportDetailBarRow(row, blockColor) {
       </div>`;
   }
 
-  const pct = Math.min(100, Math.max(0, Number(row.progress) || 0));
+  const rawPct = Math.max(0, Math.round((Number(row.fact) / goal) * 100) || 0);
+  const barPct = Math.min(100, rawPct);
+  const color = heatPctColor(rawPct);
   const goalStr = formatSportDetailValue({ ...row, fact: goal });
+  const overBy = Number(row.fact) - goal;
+  const over =
+    overBy > 0
+      ? ` · +${formatSportDetailValue({ ...row, fact: overBy })}${row.unit ? ` ${row.unit}` : ""}`
+      : "";
   return `
     <div class="sport-metric__row">
       <span class="sport-metric__name">${escapeHtml(label)}</span>
       <div class="sport-metric__bar-wrap">
-        <div class="finance-plan-row__bars" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(label)}">
+        <div class="finance-plan-row__bars" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(label)}">
           <div class="finance-plan-row__plan" style="width:100%"></div>
-          <div class="finance-plan-row__fact" style="width:${pct}%;background:${blockColor}"></div>
+          <div class="finance-plan-row__fact" style="width:${barPct}%;background:${color}"></div>
         </div>
       </div>
       <div class="sport-metric__pct">
-        <span class="sport-metric__pct-val">${pct}%</span>
-        <span class="sport-metric__pct-sub">${escapeHtml(factStr)} / ${escapeHtml(goalStr)}${escapeHtml(unit)}</span>
+        <span class="sport-metric__pct-val" style="color:${color}">${rawPct}%</span>
+        <span class="sport-metric__pct-sub">${escapeHtml(factStr)} / ${escapeHtml(goalStr)}${escapeHtml(unit)}${escapeHtml(over)}</span>
       </div>
     </div>`;
 }
@@ -5042,13 +5065,17 @@ function sportDetailPayload(data) {
     sport: data.sport,
     sportByType: data.sportByType,
     weekLabel: data.weekLabel,
+    weekStart: data.weekStart,
     daysOverlap: data.daysOverlap,
     sportDays: data.sportDays,
   };
 }
 
-function renderSportDetailBlocks(hostEl, payload) {
-  if (!hostEl) return;
+function sportRowHidden(row) {
+  return state.sportHideRun && SPORT_RUN_COLS.has(Number(row.col));
+}
+
+function renderSportMonthBlocks(hostEl, payload) {
   const blocks = payload?.sportByType?.blocks;
   if (!Array.isArray(blocks) || !blocks.length) {
     hostEl.innerHTML = '<p class="donut-fallback">Нет данных по спорту</p>';
@@ -5056,15 +5083,237 @@ function renderSportDetailBlocks(hostEl, payload) {
   }
 
   hostEl.innerHTML = blocks
+    .filter((block) => !(state.sportHideRun && block.id === "running"))
     .map((block) => {
       const accent = sportBlockColor(block.id);
+      const rows = (block.rows || []).filter((row) => !sportRowHidden(row));
+      if (!rows.length) return "";
       return `
       <section class="sport-metric" data-sport-block="${escapeHtml(block.id || "")}" style="--sport-accent:${accent}">
         <p class="section-counter">${escapeHtml(block.title || "")}</p>
-        ${(block.rows || []).map((row) => renderSportDetailBarRow(row, accent)).join("")}
+        ${rows.map((row) => renderSportDetailBarRow(row)).join("")}
       </section>`;
     })
     .join("");
+}
+
+const SPORT_HEAT_ROWS = [
+  { col: 10, label: "Разминка", block: "warmup-stretch", minIdx: 0 },
+  { col: 11, label: "Растяжка", block: "warmup-stretch", minIdx: 1 },
+  { col: 14, label: "Workout", block: "workout", minIdx: 2 },
+  { col: 16, label: "Бег", block: "running", minIdx: 3, run: true },
+  { col: 20, label: "Вело", block: "cycling", minIdx: 4 },
+];
+
+const SPORT_KM_ROWS = [
+  { col: 15, label: "Бег, км", block: "running", run: true },
+  { col: 19, label: "Вело, км", block: "cycling" },
+];
+
+function parseSportValue(v) {
+  const n = Number(String(v ?? "").replace(",", ".").trim());
+  return Number.isFinite(n) ? n : 0;
+}
+
+async function loadSportWeekDays(weekStart) {
+  const today = todayIso();
+  const dates = Array.from({ length: 7 }, (_, i) => shiftIsoByDays(weekStart, i));
+  return Promise.all(
+    dates.map(async (iso) => {
+      if (iso > today) return { iso, future: true, filled: false, cols: new Map() };
+      try {
+        const d = await apiGet("/day", { date: iso });
+        if (!d?.ok) return { iso, error: true, filled: false, cols: new Map() };
+        const cols = new Map();
+        (Array.isArray(d.sport) ? d.sport : []).forEach((r) => {
+          cols.set(Number(r.col), parseSportValue(r.value));
+        });
+        return { iso, filled: !!d.hasSport, cols };
+      } catch {
+        return { iso, error: true, filled: false, cols: new Map() };
+      }
+    })
+  );
+}
+
+function formatSportKm(n) {
+  const r = Math.round(n * 10) / 10;
+  return (r % 1 === 0 ? String(r) : r.toFixed(1)).replace(".", ",");
+}
+
+function sportDayHasVisible(day) {
+  for (const [col, val] of day.cols) {
+    if (val > 0 && !(state.sportHideRun && SPORT_RUN_COLS.has(col))) return true;
+  }
+  return false;
+}
+
+function sportDayMinutes(day) {
+  return SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run)).reduce(
+    (sum, r) => sum + (day.cols.get(r.col) || 0),
+    0
+  );
+}
+
+function renderSportHeatmap(hostEl, payload, days) {
+  const today = todayIso();
+  const minCols = Array.isArray(payload?.sport?.byMinColumn) ? payload.sport.byMinColumn : [];
+  const rows = SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run));
+
+  const head = days
+    .map((d, i) => `<span class="sport-heat__col"><span>${HEAT_WEEKDAYS[i]}</span><span>${Number(d.iso.slice(8, 10))}</span></span>`)
+    .join("");
+
+  const rowHtml = rows
+    .map((r) => {
+      const color = sportBlockColor(r.block);
+      const cells = days
+        .map((d) => {
+          const v = d.cols.get(r.col) || 0;
+          if (v > 0) {
+            const t = Math.min(1, v / 60);
+            const mix = 28 + Math.round(72 * t);
+            const hi = t >= 0.5 ? " sport-heat__cell--hi" : "";
+            return `<span class="sport-heat__cell${hi}" style="--heat-c:${color};--heat-t:${mix}%" title="${Math.round(v)} мин">${Math.round(v)}</span>`;
+          }
+          if (!d.filled && !d.future) return '<span class="sport-heat__cell sport-heat__cell--na" title="нет записей"></span>';
+          return '<span class="sport-heat__cell"></span>';
+        })
+        .join("");
+      const mc = minCols[r.minIdx];
+      const goal = Number(mc?.goalPart) || 0;
+      const fact = mc ? Number(mc.minutes) || 0 : days.reduce((s, d) => s + (d.cols.get(r.col) || 0), 0);
+      const pct = goal > 0 ? Math.round((fact / goal) * 100) : null;
+      const totalHtml =
+        pct == null
+          ? `<span class="sport-heat__total" style="color:var(--hint)" title="цели нет">${Math.round(fact)}</span>`
+          : `<span class="sport-heat__total" style="color:${heatPctColor(pct)}" title="${Math.round(fact)} / ${Math.round(goal)} мин${fact > goal ? `, +${Math.round(fact - goal)} сверх цели` : ""}">${pct}%</span>`;
+      return `<span class="sport-heat__name">${escapeHtml(r.label)}</span>${cells}${totalHtml}`;
+    })
+    .join("");
+
+  const totals = days.map((d) => (d.filled ? sportDayMinutes(d) : null));
+  const maxTotal = Math.max(0, ...totals.map((t) => t || 0));
+  const sumCells = days
+    .map((d, i) => {
+      if (d.future) return '<span class="sport-heat__sum sport-heat__sum--na"><b>—</b></span>';
+      if (!d.filled || !sportDayHasVisible(d)) {
+        return '<span class="sport-heat__sum sport-heat__sum--empty"><em>нет<br>записей</em></span>';
+      }
+      const m = Math.round(totals[i]);
+      const h = maxTotal > 0 ? Math.max(4, Math.round((totals[i] / maxTotal) * 40)) : 4;
+      return `<span class="sport-heat__sum"><b>${m}</b><i style="height:${h}px"></i></span>`;
+    })
+    .join("");
+
+  const kmRows = SPORT_KM_ROWS.filter((r) => !(state.sportHideRun && r.run));
+  const kmHtml = kmRows
+    .map((r) => {
+      const color = sportBlockColor(r.block);
+      let sum = 0;
+      const cells = days
+        .map((d) => {
+          const v = d.cols.get(r.col) || 0;
+          sum += v;
+          return v > 0
+            ? `<span class="sport-heat__km" style="color:${color}">${formatSportKm(v)}</span>`
+            : '<span class="sport-heat__km sport-heat__km--none">·</span>';
+        })
+        .join("");
+      const tc = payload?.sportByType?.byTypeColumn?.find((c) => /run|бег/i.test(c.label || "") === !!r.run);
+      const goal = Number(tc?.goal) || 0;
+      const totalColor = goal > 0 ? heatPctColor((sum / goal) * 100) : "var(--hint)";
+      return `<span class="sport-heat__name">${escapeHtml(r.label)}</span>${cells}<span class="sport-heat__total" style="color:${totalColor}">${formatSportKm(sum)}</span>`;
+    })
+    .join("");
+
+  const elapsed = days.filter((d) => d.iso <= today).length;
+  const sportDays = days.filter((d) => d.filled && sportDayHasVisible(d));
+  const chips = days
+    .map((d, i) => {
+      const on = d.filled && sportDayHasVisible(d);
+      return `<span class="sport-days__chip${on ? " sport-days__chip--on" : ""}">${HEAT_WEEKDAYS[i]}</span>`;
+    })
+    .join("");
+  let summary = "нет записей за неделю";
+  if (sportDays.length) {
+    const mins = sportDays.map((d) => sportDayMinutes(d));
+    const avg = Math.round(mins.reduce((a, b) => a + b, 0) / mins.length);
+    const maxIdx = mins.indexOf(Math.max(...mins));
+    const heavy = sportDays[maxIdx];
+    const heavyName = HEAT_WEEKDAYS[days.indexOf(heavy)];
+    summary = `Среднее за день с записями: ~${avg} мин · самый тяжёлый — ${heavyName} (${Math.round(mins[maxIdx])} мин)`;
+  }
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Как шла неделя (минуты)</p>
+      <div class="sport-heat">
+        <span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>нед.</span></span>
+        ${rowHtml}
+        <span class="sport-heat__name sport-heat__name--foot">Σ мин</span>${sumCells}<span></span>
+      </div>
+      <div class="prod-heat__legend">
+        <span><i class="prod-heat__lg"></i>не было</span>
+        <span><i class="prod-heat__lg sport-heat__lg--low"></i>немного</span>
+        <span><i class="prod-heat__lg sport-heat__lg--high"></i>60+ мин</span>
+        <span><i class="prod-heat__lg prod-heat__lg--na"></i>день не заполнен</span>
+      </div>
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Километры по дням</p>
+      <div class="sport-heat sport-heat--km">
+        <span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>нед.</span></span>
+        ${kmHtml}
+      </div>
+    </section>
+    <section class="prod-fill">
+      <div class="prod-fill__head">
+        <span class="prod-fill__title">Дней со спортом</span>
+        <span class="prod-fill__main">${sportDays.length} из ${elapsed || 7}</span>
+      </div>
+      <div class="sport-days">${chips}</div>
+      <div class="prod-fill__sub"><span>${escapeHtml(summary)}</span></div>
+    </section>
+    ${renderSportStatsCard(payload)}`;
+}
+
+function renderSportStatsCard(payload) {
+  const rows = [];
+  (payload?.sportByType?.blocks || []).forEach((block) => {
+    (block.rows || []).forEach((row) => {
+      if (Number(row.goal) > 0 || sportRowHidden(row)) return;
+      rows.push(renderSportDetailBarRow(row));
+    });
+  });
+  if (!rows.length) return "";
+  return `
+    <section class="sport-metric sport-metric--plain sport-stats-card">
+      <p class="section-counter">Показатели без цели</p>
+      ${rows.join("")}
+    </section>`;
+}
+
+async function renderSportDetailBlocks(hostEl, payload, period) {
+  if (!hostEl) return;
+  if (period !== "week" || !payload?.weekStart) {
+    renderSportMonthBlocks(hostEl, payload);
+    return;
+  }
+  let cache = state.sportWeekDays;
+  if (!cache || cache.weekStart !== payload.weekStart) {
+    const weekStart = payload.weekStart;
+    const days = await loadSportWeekDays(weekStart);
+    cache = { weekStart, days };
+    if (state.sportView?.payload?.weekStart !== weekStart) return;
+    state.sportWeekDays = cache;
+  }
+  if (state.sportPeriod !== "week" || state.sportView?.payload !== payload) return;
+  if (cache.days.every((d) => d.error)) {
+    renderSportMonthBlocks(hostEl, payload);
+    return;
+  }
+  renderSportHeatmap(hostEl, payload, cache.days);
 }
 
 function detailStripSwipeHint(period) {
@@ -5125,7 +5374,13 @@ function renderSportProgressStrip(el, payload, period) {
   renderDetailSwipeStrip(el, {
     title,
     pct,
-    subLabel: isWeek ? `неделя · ${payload.sportDays || payload.daysOverlap || 7} дн.` : "спорт",
+    subLabel: isWeek
+      ? state.sportHideRun
+        ? "неделя · без бега"
+        : `неделя · ${payload.sportDays || payload.daysOverlap || 7} дн.`
+      : state.sportHideRun
+        ? "спорт · без бега"
+        : "спорт",
     factLabel: `${total} / ${goalR} мин`,
     remainLabel: remain > 0 ? `ост. ${remain} мин` : "цель выполнена",
     period,
@@ -5934,9 +6189,17 @@ function formatSportMetricSub(stats, unit) {
   return `${Math.round(stats.fact)} / ${Math.round(stats.goal)} мин`;
 }
 
+function visibleKpiSportMetrics() {
+  return state.sportHideRun
+    ? KPI_SPORT_METRICS.filter((m) => m.id !== "run-km")
+    : KPI_SPORT_METRICS;
+}
+
 function cycleKpiSportMetric(dir) {
-  const n = KPI_SPORT_METRICS.length;
-  state.kpiSportMetricIndex = (state.kpiSportMetricIndex + dir + n) % n;
+  const visible = visibleKpiSportMetrics();
+  const n = visible.length;
+  const cur = Math.max(0, visible.indexOf(KPI_SPORT_METRICS[state.kpiSportMetricIndex]));
+  state.kpiSportMetricIndex = KPI_SPORT_METRICS.indexOf(visible[(cur + dir + n) % n]);
   try {
     localStorage.setItem("lifeDashboard.kpiSportMetric", String(state.kpiSportMetricIndex));
   } catch {
@@ -6436,9 +6699,17 @@ async function loadWeekProductivityForHome() {
 }
 
 function monthSportStats(sport) {
-  const goal = Number(sport?.goalTotalMinutes ?? sport?.goalMinutes) || 0;
-  const total = Number(sport?.totalMinutes) || 0;
+  let goal = Number(sport?.goalTotalMinutes ?? sport?.goalMinutes) || 0;
+  let total = Number(sport?.totalMinutes) || 0;
   let pct = Number(sport?.progress);
+  if (state.sportHideRun && Array.isArray(sport?.byMinColumn)) {
+    const run = sport.byMinColumn.find((c) => /run|бег/i.test(`${c.label || ""} ${c.shortLabel || ""}`));
+    if (run) {
+      total = Math.max(0, total - (Number(run.minutes) || 0));
+      goal = Math.max(0, goal - (Number(run.goalPart) || 0));
+      pct = goal > 0 ? Math.round((total / goal) * 100) : 0;
+    }
+  }
   if (!Number.isFinite(pct)) {
     pct = goal > 0 ? Math.round((total / goal) * 1000) / 10 : 0;
   } else {
@@ -6463,7 +6734,9 @@ function renderKpiCards(monthData) {
   const sportHasData = typeof sportForKpi.totalMinutes === "number";
   const sportSub = `${Math.round(sportSt.total)}/${Math.round(sportSt.goal)} мин`;
 
-  const sportMetric = KPI_SPORT_METRICS[state.kpiSportMetricIndex] || KPI_SPORT_METRICS[0];
+  const visibleSportMetrics = visibleKpiSportMetrics();
+  const picked = KPI_SPORT_METRICS[state.kpiSportMetricIndex];
+  const sportMetric = visibleSportMetrics.includes(picked) ? picked : visibleSportMetrics[0];
   const sportMetricSource = sportMetricDataForKpi(monthData);
   const sportMetricStats = monthSportMetricStats(sportMetricSource, sportMetric);
 
@@ -6494,8 +6767,8 @@ function renderKpiCards(monthData) {
       muted: !sportMetricStats.hasGoal,
       drillable: false,
       sportSwipe: true,
-      swipeDotsCount: KPI_SPORT_METRICS.length,
-      swipeDotsIndex: state.kpiSportMetricIndex,
+      swipeDotsCount: visibleSportMetrics.length,
+      swipeDotsIndex: visibleSportMetrics.indexOf(sportMetric),
     },
   ];
 
@@ -6836,13 +7109,29 @@ async function refreshSportDetail() {
     payload = sportDetailPayload(data);
   }
 
-  renderSportProgressStrip(els.sportStrip, payload, state.sportPeriod);
-  renderSportDetailBlocks(els.sportDetailBlocks, payload);
+  state.sportView = { payload, period: state.sportPeriod };
+  state.sportWeekDays = null;
+  await renderSportView();
+}
+
+async function renderSportView() {
+  const view = state.sportView;
+  if (!view) return;
+  renderSportProgressStrip(els.sportStrip, view.payload, view.period);
+  await renderSportDetailBlocks(els.sportDetailBlocks, view.payload, view.period);
+}
+
+function syncSportHideRunToggle() {
+  const input = document.getElementById("sportHideRun");
+  if (input) input.checked = !!state.sportHideRun;
 }
 
 async function openSportDetail() {
   state.sportPeriod = "week";
   setSportPeriod("week");
+  state.sportView = null;
+  state.sportWeekDays = null;
+  syncSportHideRunToggle();
   state.sportDetailMonthKey = currentMonthKey();
   state.weekAnchorDate = todayIso();
   setScreen("detailSport");
@@ -7811,6 +8100,25 @@ async function bootstrap() {
       }
     });
   });
+
+  const sportHideRunInput = document.getElementById("sportHideRun");
+  if (sportHideRunInput) {
+    syncSportHideRunToggle();
+    sportHideRunInput.addEventListener("change", async () => {
+      state.sportHideRun = sportHideRunInput.checked;
+      try {
+        localStorage.setItem(SPORT_HIDE_RUN_KEY, state.sportHideRun ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      if (state.monthData) renderKpiCards(state.monthData);
+      try {
+        await renderSportView();
+      } catch (err) {
+        els.sportStrip.innerHTML = `<p class="donut-fallback">${escapeHtml(String(err.message || err))}</p>`;
+      }
+    });
+  }
 
   if (els.errorBadge) {
     els.errorBadge.addEventListener("click", async () => {
