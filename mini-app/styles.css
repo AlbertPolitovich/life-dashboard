@@ -11711,3 +11711,61 @@ body {
 .sport-toggle--bottom {
   margin: 14px 0 0;
 }
+
+/* Заполнить: компактные строки спорта (км · мин в одной строке) */
+.sport-block--compact {
+  padding: 0 0 12px;
+}
+
+.sport-block--compact .sport-block__fields {
+  gap: 0;
+  padding: 2px 12px;
+}
+
+.sport-row--multi {
+  min-height: 52px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sport-row--multi:last-child {
+  border-bottom: none;
+}
+
+.sport-row__cells {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.sport-cell {
+  display: flex;
+  align-items: center;
+  width: 84px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+.sport-cell .sport-row__input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: right;
+  outline: none;
+}
+
+.sport-cell:focus-within {
+  border-color: var(--link);
+}
+
+.sport-cell__unit {
+  margin-left: 5px;
+  font-size: 12px;
+  color: var(--hint);
+}

@@ -317,16 +317,19 @@ function isLedgerScreen(screen) {
 const SPORT_BLOCKS = [
   {
     id: "warmup",
+    rowLabel: "Разминка",
     title: "разминка",
     fields: [{ col: 10, label: "Разминка (мин)" }],
   },
   {
     id: "stretching",
+    rowLabel: "Растяжка",
     title: "растяжка",
     fields: [{ col: 11, label: "Растяжка (мин)" }],
   },
   {
     id: "cycling",
+    rowLabel: "Вело",
     title: "вело",
     fields: [
       { col: 19, label: "Cycling (км)" },
@@ -337,6 +340,7 @@ const SPORT_BLOCKS = [
   },
   {
     id: "workout",
+    rowLabel: "Workout",
     title: "воркаут",
     fields: [
       { col: 14, label: "Workout (мин)" },
@@ -346,6 +350,7 @@ const SPORT_BLOCKS = [
   },
   {
     id: "running",
+    rowLabel: "Бег",
     title: "бег",
     fields: [
       { col: 15, label: "Бег (км)" },
@@ -7402,6 +7407,21 @@ function renderRoutineGrid() {
   });
 }
 
+function sportUnit(def) {
+  return def.col === 15 || def.col === 19 ? "км" : "мин";
+}
+
+function sportCellHtml(def, idPrefix) {
+  const val = state.sportValues.get(def.col) ?? "";
+  const id = `${idPrefix}-${def.col}`;
+  return `
+    <label class="sport-cell" for="${id}">
+      <input class="sport-row__input" id="${id}" type="text" inputmode="decimal"
+        placeholder="—" aria-label="${escapeAttr(def.label)}" data-col="${def.col}" value="${escapeAttr(val)}" />
+      <span class="sport-cell__unit">${sportUnit(def)}</span>
+    </label>`;
+}
+
 function sportInputHtml(def, idPrefix) {
   const val = state.sportValues.get(def.col) ?? "";
   const id = `${idPrefix}-${def.col}`;
@@ -7456,6 +7476,27 @@ function renderSportFields(opts = {}) {
   if (!container) return;
   const { filledOnly = false, preview = false } = opts;
   const idPrefix = state.fillMode === "morning" ? "sport" : "sport-hist";
+
+  if (!preview) {
+    container.innerHTML = `
+      <section class="sport-block sport-block--compact" data-sport-block="all">
+        <div class="sport-block__fields">
+          ${SPORT_BLOCKS.map(
+            (block) => `
+          <div class="sport-row sport-row--multi" data-sport-block="${block.id}">
+            <span class="sport-row__label">${block.rowLabel}</span>
+            <span class="sport-row__cells">${sportBlockVisibleFields(block)
+              .map((d) => sportCellHtml(d, idPrefix))
+              .join("")}</span>
+          </div>`
+          ).join("")}
+        </div>
+      </section>`;
+    bindSportInputs(container);
+    syncInputKeyboards(container);
+    setSportInputsDisabled(state.saving);
+    return;
+  }
 
   container.innerHTML = SPORT_BLOCKS.map((block, i) => {
     const filled = sportBlockFilledFields(block);
