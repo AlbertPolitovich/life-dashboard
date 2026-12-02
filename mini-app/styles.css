@@ -11447,6 +11447,12 @@ body {
   justify-content: space-between;
 }
 
+.sport-heat--sum {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
 .sport-heat__col {
   display: flex;
   flex-direction: column;
@@ -11457,6 +11463,10 @@ body {
   color: var(--hint);
 }
 
+.sport-heat__col--wk {
+  font-size: 9px;
+}
+
 .sport-heat__name {
   font-size: 12px;
   font-weight: 600;
@@ -11464,10 +11474,8 @@ body {
 }
 
 .sport-heat__name--foot {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--hint);
-  align-self: end;
-  padding-bottom: 2px;
 }
 
 .sport-heat__cell {
@@ -11485,16 +11493,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.sport-heat__cell[style] {
-  background: color-mix(in srgb, var(--heat-c) var(--heat-t), #fff);
-  border-color: transparent;
-}
+.sport-heat__cell--s0 { background: #cfe8f3; border-color: transparent; }
+.sport-heat__cell--s1 { background: #7cc3dd; border-color: transparent; }
+.sport-heat__cell--s2 { background: #2f8fc0; border-color: transparent; color: #fff; }
+.sport-heat__cell--s3 { background: #14407a; border-color: transparent; color: #fff; }
 
-.sport-heat__cell--hi {
-  color: #fff;
-}
-
-.sport-heat__cell--na {
+.sport-heat__cell--na,
+.sport-tot--na,
+.mcal__cell--na {
   background: repeating-linear-gradient(135deg, #e5e9f0 0 3px, #f2f4f7 3px 6px);
 }
 
@@ -11503,46 +11509,6 @@ body {
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.sport-heat__sum {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  height: 56px;
-  font-size: 12px;
-}
-
-.sport-heat__sum b {
-  font-weight: 700;
-  margin-bottom: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-.sport-heat__sum i {
-  display: block;
-  width: 22px;
-  border-radius: 4px 4px 2px 2px;
-  background: #3b4252;
-}
-
-.sport-heat__sum--empty em,
-.sport-heat__sum--na b {
-  font-style: normal;
-}
-
-.sport-heat__sum--empty em {
-  font-size: 8px;
-  line-height: 1.1;
-  font-weight: 700;
-  color: var(--red);
-  text-align: center;
-  white-space: nowrap;
-}
-
-.sport-heat__sum--na b {
-  color: var(--hint);
 }
 
 .sport-heat__km {
@@ -11559,38 +11525,186 @@ body {
   font-weight: 400;
 }
 
-.sport-heat__lg--low {
-  background: color-mix(in srgb, var(--green) 28%, #fff);
-  border-color: transparent;
-}
-
-.sport-heat__lg--high {
-  background: var(--green);
-  border-color: transparent;
-}
-
-.sport-days {
+/* Σ минут за день: одна строка плашек, тёплая шкала */
+.sport-tot {
   display: flex;
-  gap: 4px;
-  margin: 10px 0 2px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  border-radius: 13px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: #f2f4f7;
+  color: var(--text);
 }
 
-.sport-days__chip {
-  flex: 1;
-  padding: 6px 0;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
+.sport-tot--t0 { background: #efe6c8; }
+.sport-tot--t1 { background: #f0c35a; }
+.sport-tot--t2 { background: #e38b2b; color: #fff; }
+.sport-tot--t3 { background: #b4481d; color: #fff; }
+
+.sport-tot--none {
+  background: transparent;
+  border: 1px dashed var(--border);
   border-radius: 8px;
-  background: #eceff3;
+  font-size: 7.5px;
+  line-height: 1.05;
+  font-weight: 700;
+  color: var(--red);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sport-tot--future {
+  background: transparent;
+  color: var(--hint);
+  font-weight: 400;
+}
+
+.sport-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 10px;
+  font-size: 11px;
   color: var(--hint);
 }
 
-.sport-days__chip--on {
-  background: #3b4252;
+.sport-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sport-legend__t {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sport-lg {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: #f2f4f7;
+}
+
+.sport-lg--s0 { background: #cfe8f3; border-color: transparent; }
+.sport-lg--s1 { background: #7cc3dd; border-color: transparent; }
+.sport-lg--s2 { background: #2f8fc0; border-color: transparent; }
+.sport-lg--s3 { background: #14407a; border-color: transparent; }
+.sport-lg--t0 { background: #efe6c8; border-color: transparent; }
+.sport-lg--t1 { background: #f0c35a; border-color: transparent; }
+.sport-lg--t2 { background: #e38b2b; border-color: transparent; }
+.sport-lg--t3 { background: #b4481d; border-color: transparent; }
+.sport-lg--na { background: repeating-linear-gradient(135deg, #cfd5de 0 2px, #f2f4f7 2px 4px); }
+.bh-lg--lo { background: color-mix(in srgb, var(--red) 30%, #fff); border-color: transparent; }
+.bh-lg--mid { background: color-mix(in srgb, var(--yellow) 45%, #fff); border-color: transparent; }
+.bh-lg--hi { background: var(--green); border-color: transparent; }
+.mcal-lg--p1 { background: color-mix(in srgb, var(--green) 25%, #fff); border-color: transparent; }
+.mcal-lg--p2 { background: color-mix(in srgb, var(--green) 50%, #fff); border-color: transparent; }
+.mcal-lg--p3 { background: color-mix(in srgb, var(--green) 75%, #fff); border-color: transparent; }
+.mcal-lg--p4 { background: var(--green); border-color: transparent; }
+
+/* Месяц: календарная сетка и «строки × недели» */
+.mcal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.mcal__wd {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--hint);
+}
+
+.mcal__blank {
+  display: block;
+}
+
+.mcal__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #f2f4f7;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcal__d {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 8.5px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.mcal__v {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.mcal__cell--future {
+  background: transparent;
+  border-style: dashed;
+  color: var(--hint);
+}
+
+.mcal__cell--today {
+  box-shadow: 0 0 0 2px var(--link);
+}
+
+.mcal__cell--p4,
+.mcal__cell--p3 {
   color: #fff;
 }
 
-.sport-stats-card {
-  margin-top: 12px;
+.mcal__cell.sport-tot--t0 { background: #efe6c8; border-color: transparent; }
+.mcal__cell.sport-tot--t1 { background: #f0c35a; border-color: transparent; }
+.mcal__cell.sport-tot--t2 { background: #e38b2b; border-color: transparent; color: #fff; }
+.mcal__cell.sport-tot--t3 { background: #b4481d; border-color: transparent; color: #fff; }
+
+.mcal__cell--p0 { color: var(--red); }
+.mcal__cell--p1 { background: color-mix(in srgb, var(--green) 25%, #fff); border-color: transparent; }
+.mcal__cell--p2 { background: color-mix(in srgb, var(--green) 50%, #fff); border-color: transparent; }
+.mcal__cell--p3 { background: color-mix(in srgb, var(--green) 75%, #fff); border-color: transparent; }
+.mcal__cell--p4 { background: var(--green); border-color: transparent; }
+
+.bh-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #f2f4f7;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bh-cell--future {
+  background: transparent;
+  border-style: dashed;
+  color: var(--hint);
+  font-weight: 400;
+}
+
+.bh-cell--neutral { background: #cfe8f3; border-color: transparent; }
+.bh-cell--lo { background: color-mix(in srgb, var(--red) 30%, #fff); border-color: transparent; }
+.bh-cell--mid { background: color-mix(in srgb, var(--yellow) 45%, #fff); border-color: transparent; }
+.bh-cell--hi { background: var(--green); border-color: transparent; color: #fff; }
+
+.sport-toggle--bottom {
+  margin: 14px 0 0;
 }

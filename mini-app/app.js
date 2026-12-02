@@ -331,8 +331,8 @@ const SPORT_BLOCKS = [
     fields: [
       { col: 19, label: "Cycling (км)" },
       { col: 20, label: "Cycling (мин)" },
-      { col: 21, label: "Wt" },
-      { col: 22, label: "HR cycling" },
+      { col: 21, label: "Wt", hidden: true },
+      { col: 22, label: "HR cycling", hidden: true },
     ],
   },
   {
@@ -340,8 +340,8 @@ const SPORT_BLOCKS = [
     title: "воркаут",
     fields: [
       { col: 14, label: "Workout (мин)" },
-      { col: 12, label: "Pull ups" },
-      { col: 13, label: "Push ups" },
+      { col: 12, label: "Pull ups", hidden: true },
+      { col: 13, label: "Push ups", hidden: true },
     ],
   },
   {
@@ -350,8 +350,8 @@ const SPORT_BLOCKS = [
     fields: [
       { col: 15, label: "Бег (км)" },
       { col: 16, label: "Бег (мин)" },
-      { col: 17, label: "Pace" },
-      { col: 18, label: "HR run" },
+      { col: 17, label: "Pace", hidden: true },
+      { col: 18, label: "HR run", hidden: true },
     ],
   },
 ];
@@ -524,7 +524,6 @@ const state = {
   sportPeriod: "week",
   sportHideRun: readSportHideRun(),
   sportView: null,
-  sportWeekDays: null,
   sportDetailMonthKey: null,
   sportStats: null,
   productivityStats: null,
@@ -1023,7 +1022,42 @@ async function apiGet(path, params, fetchOpts = {}) {
   return data;
 }
 
+const DAY_CACHE_TTL_MS = 90_000;
+const dayCache = new Map();
+
+/** /day с коротким кэшем: недели и месяцы Спорта/Продуктивности не дёргают API повторно. */
+function fetchDayCached(iso) {
+  const hit = dayCache.get(iso);
+  if (hit && Date.now() - hit.ts < DAY_CACHE_TTL_MS) return hit.promise;
+  const promise = apiGet("/day", { date: iso }).then(
+    (d) => {
+      if (!d?.ok) dayCache.delete(iso);
+      return d;
+    },
+    (err) => {
+      dayCache.delete(iso);
+      throw err;
+    }
+  );
+  dayCache.set(iso, { ts: Date.now(), promise });
+  return promise;
+}
+
+async function mapPool(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const k = next++;
+      out[k] = await fn(items[k], k);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 async function apiPost(body) {
+  dayCache.clear();
   const res = await apiFetch(apiUrl("/write"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -5098,16 +5132,16 @@ function renderSportMonthBlocks(hostEl, payload) {
 }
 
 const SPORT_HEAT_ROWS = [
-  { col: 10, label: "Разминка", block: "warmup-stretch", minIdx: 0 },
-  { col: 11, label: "Растяжка", block: "warmup-stretch", minIdx: 1 },
-  { col: 14, label: "Workout", block: "workout", minIdx: 2 },
-  { col: 16, label: "Бег", block: "running", minIdx: 3, run: true },
-  { col: 20, label: "Вело", block: "cycling", minIdx: 4 },
+  { col: 10, label: "Разминка", minIdx: 0 },
+  { col: 11, label: "Растяжка", minIdx: 1 },
+  { col: 14, label: "Workout", minIdx: 2 },
+  { col: 16, label: "Бег", minIdx: 3, run: true },
+  { col: 20, label: "Вело", minIdx: 4 },
 ];
 
 const SPORT_KM_ROWS = [
-  { col: 15, label: "Бег, км", block: "running", run: true },
-  { col: 19, label: "Вело, км", block: "cycling" },
+  { col: 15, label: "Бег, км", run: true },
+  { col: 19, label: "Вело, км" },
 ];
 
 function parseSportValue(v) {
@@ -5115,25 +5149,26 @@ function parseSportValue(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-async function loadSportWeekDays(weekStart) {
+/** День считается заполненным, если за него есть рутина или спорт (форма сохраняет оба). */
+async function loadSportDays(startIso, count) {
   const today = todayIso();
-  const dates = Array.from({ length: 7 }, (_, i) => shiftIsoByDays(weekStart, i));
-  return Promise.all(
-    dates.map(async (iso) => {
-      if (iso > today) return { iso, future: true, filled: false, cols: new Map() };
-      try {
-        const d = await apiGet("/day", { date: iso });
-        if (!d?.ok) return { iso, error: true, filled: false, cols: new Map() };
-        const cols = new Map();
-        (Array.isArray(d.sport) ? d.sport : []).forEach((r) => {
-          cols.set(Number(r.col), parseSportValue(r.value));
-        });
-        return { iso, filled: !!d.hasSport, cols };
-      } catch {
-        return { iso, error: true, filled: false, cols: new Map() };
-      }
-    })
-  );
+  const dates = Array.from({ length: count }, (_, i) => shiftIsoByDays(startIso, i));
+  return mapPool(dates, 8, async (iso) => {
+    const base = { iso, future: iso > today, today: iso === today, filled: false, cols: new Map() };
+    if (base.future) return base;
+    try {
+      const d = await fetchDayCached(iso);
+      if (!d?.ok) return { ...base, error: true };
+      const cols = new Map();
+      (Array.isArray(d.sport) ? d.sport : []).forEach((r) => {
+        cols.set(Number(r.col), parseSportValue(r.value));
+      });
+      const filled = !!(d.hasRoutine || d.hasSport);
+      return { ...base, cols, filled, unfilled: iso < today && !filled };
+    } catch {
+      return { ...base, error: true };
+    }
+  });
 }
 
 function formatSportKm(n) {
@@ -5155,34 +5190,83 @@ function sportDayMinutes(day) {
   );
 }
 
-function renderSportHeatmap(hostEl, payload, days) {
-  const today = todayIso();
-  const minCols = Array.isArray(payload?.sport?.byMinColumn) ? payload.sport.byMinColumn : [];
-  const rows = SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run));
+/** Минуты одного вида за день: 4 ступени синей шкалы. */
+function sportCellStep(v) {
+  if (v >= 60) return 3;
+  if (v >= 40) return 2;
+  if (v >= 20) return 1;
+  return 0;
+}
 
-  const head = days
+/** Сумма минут за день: 4 ступени тёплой шкалы. */
+function sportTotalStep(v) {
+  if (v >= 90) return 3;
+  if (v >= 60) return 2;
+  if (v >= 30) return 1;
+  return 0;
+}
+
+function sportDayTotalHtml(d, cls) {
+  if (d.future) return `<span class="${cls} sport-tot--future">—</span>`;
+  if (d.error) return `<span class="${cls} sport-tot--future">?</span>`;
+  const has = sportDayHasVisible(d);
+  if (!has) {
+    if (d.unfilled) return `<span class="${cls} sport-tot--na" title="день не заполнен"></span>`;
+    return `<span class="${cls} sport-tot--none">нет<br>записей</span>`;
+  }
+  const m = Math.round(sportDayMinutes(d));
+  return `<span class="${cls} sport-tot--t${sportTotalStep(m)}">${m}</span>`;
+}
+
+const SPORT_LEGEND_CELL = `
+  <div class="sport-legend">
+    <span class="sport-legend__t">В клетке, мин</span>
+    <span><i class="sport-lg sport-lg--s0"></i>1–19</span>
+    <span><i class="sport-lg sport-lg--s1"></i>20–39</span>
+    <span><i class="sport-lg sport-lg--s2"></i>40–59</span>
+    <span><i class="sport-lg sport-lg--s3"></i>60+</span>
+  </div>`;
+
+const SPORT_LEGEND_TOTAL = `
+  <div class="sport-legend">
+    <span class="sport-legend__t">Σ за день</span>
+    <span><i class="sport-lg sport-lg--t0"></i>&lt;30</span>
+    <span><i class="sport-lg sport-lg--t1"></i>30–59</span>
+    <span><i class="sport-lg sport-lg--t2"></i>60–89</span>
+    <span><i class="sport-lg sport-lg--t3"></i>90+</span>
+  </div>`;
+
+const SPORT_LEGEND_NA = `
+  <div class="sport-legend">
+    <span><i class="sport-lg sport-lg--na"></i>день прошёл, не заполнен</span>
+  </div>`;
+
+function sportWeekHeadHtml(days) {
+  return days
     .map((d, i) => `<span class="sport-heat__col"><span>${HEAT_WEEKDAYS[i]}</span><span>${Number(d.iso.slice(8, 10))}</span></span>`)
     .join("");
+}
+
+function renderSportHeatmap(hostEl, payload, days) {
+  const minCols = Array.isArray(payload?.sport?.byMinColumn) ? payload.sport.byMinColumn : [];
+  const rows = SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run));
+  const head = sportWeekHeadHtml(days);
 
   const rowHtml = rows
     .map((r) => {
-      const color = sportBlockColor(r.block);
       const cells = days
         .map((d) => {
           const v = d.cols.get(r.col) || 0;
           if (v > 0) {
-            const t = Math.min(1, v / 60);
-            const mix = 28 + Math.round(72 * t);
-            const hi = t >= 0.5 ? " sport-heat__cell--hi" : "";
-            return `<span class="sport-heat__cell${hi}" style="--heat-c:${color};--heat-t:${mix}%" title="${Math.round(v)} мин">${Math.round(v)}</span>`;
+            return `<span class="sport-heat__cell sport-heat__cell--s${sportCellStep(v)}" title="${Math.round(v)} мин">${Math.round(v)}</span>`;
           }
-          if (!d.filled && !d.future) return '<span class="sport-heat__cell sport-heat__cell--na" title="нет записей"></span>';
+          if (d.unfilled) return '<span class="sport-heat__cell sport-heat__cell--na" title="день не заполнен"></span>';
           return '<span class="sport-heat__cell"></span>';
         })
         .join("");
       const mc = minCols[r.minIdx];
       const goal = Number(mc?.goalPart) || 0;
-      const fact = mc ? Number(mc.minutes) || 0 : days.reduce((s, d) => s + (d.cols.get(r.col) || 0), 0);
+      const fact = mc ? Number(mc.minutes) || 0 : days.reduce((sum, d) => sum + (d.cols.get(r.col) || 0), 0);
       const pct = goal > 0 ? Math.round((fact / goal) * 100) : null;
       const totalHtml =
         pct == null
@@ -5192,31 +5276,18 @@ function renderSportHeatmap(hostEl, payload, days) {
     })
     .join("");
 
-  const totals = days.map((d) => (d.filled ? sportDayMinutes(d) : null));
-  const maxTotal = Math.max(0, ...totals.map((t) => t || 0));
-  const sumCells = days
-    .map((d, i) => {
-      if (d.future) return '<span class="sport-heat__sum sport-heat__sum--na"><b>—</b></span>';
-      if (!d.filled || !sportDayHasVisible(d)) {
-        return '<span class="sport-heat__sum sport-heat__sum--empty"><em>нет<br>записей</em></span>';
-      }
-      const m = Math.round(totals[i]);
-      const h = maxTotal > 0 ? Math.max(4, Math.round((totals[i] / maxTotal) * 40)) : 4;
-      return `<span class="sport-heat__sum"><b>${m}</b><i style="height:${h}px"></i></span>`;
-    })
-    .join("");
+  const sumCells = days.map((d) => sportDayTotalHtml(d, "sport-tot")).join("");
 
   const kmRows = SPORT_KM_ROWS.filter((r) => !(state.sportHideRun && r.run));
   const kmHtml = kmRows
     .map((r) => {
-      const color = sportBlockColor(r.block);
       let sum = 0;
       const cells = days
         .map((d) => {
           const v = d.cols.get(r.col) || 0;
           sum += v;
           return v > 0
-            ? `<span class="sport-heat__km" style="color:${color}">${formatSportKm(v)}</span>`
+            ? `<span class="sport-heat__km">${formatSportKm(v)}</span>`
             : '<span class="sport-heat__km sport-heat__km--none">·</span>';
         })
         .join("");
@@ -5227,38 +5298,19 @@ function renderSportHeatmap(hostEl, payload, days) {
     })
     .join("");
 
-  const elapsed = days.filter((d) => d.iso <= today).length;
-  const sportDays = days.filter((d) => d.filled && sportDayHasVisible(d));
-  const chips = days
-    .map((d, i) => {
-      const on = d.filled && sportDayHasVisible(d);
-      return `<span class="sport-days__chip${on ? " sport-days__chip--on" : ""}">${HEAT_WEEKDAYS[i]}</span>`;
-    })
-    .join("");
-  let summary = "нет записей за неделю";
-  if (sportDays.length) {
-    const mins = sportDays.map((d) => sportDayMinutes(d));
-    const avg = Math.round(mins.reduce((a, b) => a + b, 0) / mins.length);
-    const maxIdx = mins.indexOf(Math.max(...mins));
-    const heavy = sportDays[maxIdx];
-    const heavyName = HEAT_WEEKDAYS[days.indexOf(heavy)];
-    summary = `Среднее за день с записями: ~${avg} мин · самый тяжёлый — ${heavyName} (${Math.round(mins[maxIdx])} мин)`;
-  }
-
   hostEl.innerHTML = `
     <section class="prod-heat-card sport-heat-card">
       <p class="radar-block__title">Как шла неделя (минуты)</p>
       <div class="sport-heat">
         <span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>нед.</span></span>
         ${rowHtml}
+      </div>
+      <div class="sport-heat sport-heat--sum">
         <span class="sport-heat__name sport-heat__name--foot">Σ мин</span>${sumCells}<span></span>
       </div>
-      <div class="prod-heat__legend">
-        <span><i class="prod-heat__lg"></i>не было</span>
-        <span><i class="prod-heat__lg sport-heat__lg--low"></i>немного</span>
-        <span><i class="prod-heat__lg sport-heat__lg--high"></i>60+ мин</span>
-        <span><i class="prod-heat__lg prod-heat__lg--na"></i>день не заполнен</span>
-      </div>
+      ${SPORT_LEGEND_CELL}
+      ${SPORT_LEGEND_TOTAL}
+      ${SPORT_LEGEND_NA}
     </section>
     <section class="prod-heat-card sport-heat-card">
       <p class="radar-block__title">Километры по дням</p>
@@ -5266,54 +5318,158 @@ function renderSportHeatmap(hostEl, payload, days) {
         <span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>нед.</span></span>
         ${kmHtml}
       </div>
-    </section>
-    <section class="prod-fill">
-      <div class="prod-fill__head">
-        <span class="prod-fill__title">Дней со спортом</span>
-        <span class="prod-fill__main">${sportDays.length} из ${elapsed || 7}</span>
-      </div>
-      <div class="sport-days">${chips}</div>
-      <div class="prod-fill__sub"><span>${escapeHtml(summary)}</span></div>
-    </section>
-    ${renderSportStatsCard(payload)}`;
+    </section>`;
 }
 
-function renderSportStatsCard(payload) {
-  const rows = [];
-  (payload?.sportByType?.blocks || []).forEach((block) => {
-    (block.rows || []).forEach((row) => {
-      if (Number(row.goal) > 0 || sportRowHidden(row)) return;
-      rows.push(renderSportDetailBarRow(row));
-    });
+function monthBuckets(days) {
+  const buckets = [];
+  days.forEach((d) => {
+    const dow = (new Date(`${d.iso}T00:00:00`).getDay() + 6) % 7;
+    if (!buckets.length || dow === 0) buckets.push({ days: [] });
+    buckets[buckets.length - 1].days.push(d);
   });
-  if (!rows.length) return "";
-  return `
-    <section class="sport-metric sport-metric--plain sport-stats-card">
-      <p class="section-counter">Показатели без цели</p>
-      ${rows.join("")}
+  const today = todayIso();
+  buckets.forEach((bk) => {
+    const first = Number(bk.days[0].iso.slice(8, 10));
+    const last = Number(bk.days[bk.days.length - 1].iso.slice(8, 10));
+    bk.label = first === last ? String(first) : `${first}–${last}`;
+    bk.elapsed = bk.days.filter((d) => d.iso <= today).length;
+  });
+  return buckets;
+}
+
+/** Календарная сетка месяца (Пн–Вс по строкам). cellFn(day) -> { cls, inner, title }. */
+function monthCalendarHtml(days, cellFn) {
+  const dow0 = (new Date(`${days[0].iso}T00:00:00`).getDay() + 6) % 7;
+  const head = HEAT_WEEKDAYS.map((w) => `<span class="mcal__wd">${w}</span>`).join("");
+  const blanks = Array.from({ length: dow0 }, () => '<span class="mcal__blank"></span>').join("");
+  const cells = days
+    .map((d) => {
+      const c = cellFn(d);
+      const todayCls = d.today ? " mcal__cell--today" : "";
+      return `<span class="mcal__cell ${c.cls || ""}${todayCls}"${c.title ? ` title="${escapeAttr(c.title)}"` : ""}><span class="mcal__d">${Number(d.iso.slice(8, 10))}</span><span class="mcal__v">${c.inner || ""}</span></span>`;
+    })
+    .join("");
+  return `<div class="mcal">${head}${blanks}${cells}</div>`;
+}
+
+const BUCKET_LEGEND = `
+  <div class="sport-legend">
+    <span class="sport-legend__t">% от цели недели</span>
+    <span><i class="sport-lg bh-lg--lo"></i>&lt;50</span>
+    <span><i class="sport-lg bh-lg--mid"></i>50–99</span>
+    <span><i class="sport-lg bh-lg--hi"></i>100+</span>
+  </div>`;
+
+/** Тепловая карта «строки × недели месяца»; цвет = % от пропорциональной цели недели. */
+function bucketHeatHtml(buckets, rows, dim) {
+  const n = buckets.length;
+  const cols = `grid-template-columns:minmax(54px,1fr) repeat(${n},${n > 5 ? 32 : 36}px) 40px`;
+  const head = buckets
+    .map((bk) => `<span class="sport-heat__col sport-heat__col--wk">${bk.label}</span>`)
+    .join("");
+  const body = rows
+    .map((r) => {
+      const cells = buckets
+        .map((bk, i) => {
+          if (!bk.elapsed) return '<span class="bh-cell bh-cell--future">—</span>';
+          const v = r.vals[i] || 0;
+          if (v <= 0) return '<span class="bh-cell"></span>';
+          const goalPart = r.goal > 0 ? (r.goal * bk.elapsed) / dim : 0;
+          const pct = goalPart > 0 ? (v / goalPart) * 100 : null;
+          const cls = pct == null ? "bh-cell--neutral" : pct >= 100 ? "bh-cell--hi" : pct >= 50 ? "bh-cell--mid" : "bh-cell--lo";
+          const title = pct == null ? "" : ` title="${Math.round(pct)}% от цели недели"`;
+          return `<span class="bh-cell ${cls}"${title}>${r.fmt ? r.fmt(v) : Math.round(v)}</span>`;
+        })
+        .join("");
+      const pct = r.goal > 0 ? Math.round((r.fact / r.goal) * 100) : null;
+      const total =
+        pct == null
+          ? `<span class="sport-heat__total" style="color:var(--hint)">${r.fmt ? r.fmt(r.fact) : Math.round(r.fact)}</span>`
+          : `<span class="sport-heat__total" style="color:${heatPctColor(pct)}" title="${r.fmt ? r.fmt(r.fact) : Math.round(r.fact)} / ${r.fmt ? r.fmt(r.goal) : Math.round(r.goal)}">${pct}%</span>`;
+      return `<span class="sport-heat__name">${escapeHtml(r.label)}</span>${cells}${total}`;
+    })
+    .join("");
+  return `<div class="sport-heat" style="${cols}"><span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>мес.</span></span>${body}</div>`;
+}
+
+function renderSportMonthHeat(hostEl, payload, days) {
+  const monthDays = days.length;
+  const minCols = Array.isArray(payload?.sport?.byMinColumn) ? payload.sport.byMinColumn : [];
+  const typeCols = payload?.sportByType?.byTypeColumn || [];
+  const buckets = monthBuckets(days);
+  const sumBucket = (bk, col) => bk.days.reduce((sum, d) => sum + (d.cols.get(col) || 0), 0);
+
+  const calendar = monthCalendarHtml(days, (d) => {
+    if (d.future) return { cls: "mcal__cell--future" };
+    if (d.error) return { cls: "mcal__cell--future", inner: "?" };
+    if (!sportDayHasVisible(d)) {
+      return d.unfilled ? { cls: "mcal__cell--na", title: "день не заполнен" } : { cls: "", inner: "" };
+    }
+    const m = Math.round(sportDayMinutes(d));
+    return { cls: `sport-tot--t${sportTotalStep(m)}`, inner: String(m), title: `${m} мин` };
+  });
+
+  const minRows = SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run)).map((r) => {
+    const mc = minCols[r.minIdx];
+    return {
+      label: r.label,
+      vals: buckets.map((bk) => sumBucket(bk, r.col)),
+      goal: Number(mc?.goalPart) || 0,
+      fact: mc ? Number(mc.minutes) || 0 : buckets.reduce((sum, bk) => sum + sumBucket(bk, r.col), 0),
+    };
+  });
+  const kmRows = SPORT_KM_ROWS.filter((r) => !(state.sportHideRun && r.run)).map((r) => {
+    const tc = typeCols.find((c) => /run|бег/i.test(c.label || "") === !!r.run);
+    return {
+      label: r.label,
+      vals: buckets.map((bk) => sumBucket(bk, r.col)),
+      goal: Number(tc?.goal) || 0,
+      fact: tc ? Number(tc.fact) || 0 : buckets.reduce((sum, bk) => sum + sumBucket(bk, r.col), 0),
+      fmt: formatSportKm,
+    };
+  });
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Как шёл месяц (минуты за день)</p>
+      ${calendar}
+      ${SPORT_LEGEND_TOTAL}
+      ${SPORT_LEGEND_NA}
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">По видам и неделям (минуты)</p>
+      ${bucketHeatHtml(buckets, minRows, monthDays)}
+      ${BUCKET_LEGEND}
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Километры по неделям</p>
+      ${bucketHeatHtml(buckets, kmRows, monthDays)}
     </section>`;
+}
+
+function sportViewIsCurrent(payload, period) {
+  return state.sportView?.payload === payload && state.sportPeriod === period;
 }
 
 async function renderSportDetailBlocks(hostEl, payload, period) {
   if (!hostEl) return;
-  if (period !== "week" || !payload?.weekStart) {
+  const isWeek = period === "week";
+  const start = isWeek ? payload?.weekStart : payload?.monthKey ? `${payload.monthKey}-01` : null;
+  if (!start) {
     renderSportMonthBlocks(hostEl, payload);
     return;
   }
-  let cache = state.sportWeekDays;
-  if (!cache || cache.weekStart !== payload.weekStart) {
-    const weekStart = payload.weekStart;
-    const days = await loadSportWeekDays(weekStart);
-    cache = { weekStart, days };
-    if (state.sportView?.payload?.weekStart !== weekStart) return;
-    state.sportWeekDays = cache;
-  }
-  if (state.sportPeriod !== "week" || state.sportView?.payload !== payload) return;
-  if (cache.days.every((d) => d.error)) {
+  const count = isWeek ? 7 : new Date(Number(start.slice(0, 4)), Number(start.slice(5, 7)), 0).getDate();
+  hostEl.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
+  const days = await loadSportDays(start, count);
+  if (!sportViewIsCurrent(payload, period)) return;
+  if (days.every((d) => d.error)) {
     renderSportMonthBlocks(hostEl, payload);
     return;
   }
-  renderSportHeatmap(hostEl, payload, cache.days);
+  if (isWeek) renderSportHeatmap(hostEl, payload, days);
+  else renderSportMonthHeat(hostEl, payload, days);
 }
 
 function detailStripSwipeHint(period) {
@@ -5414,23 +5570,22 @@ function heatDayColor(n) {
   return "var(--red)";
 }
 
-async function loadProductivityWeekDays(weekStart) {
+async function loadProductivityDays(startIso, count) {
   const today = todayIso();
-  const dates = Array.from({ length: 7 }, (_, i) => shiftIsoByDays(weekStart, i));
-  const days = await Promise.all(
-    dates.map(async (iso) => {
-      if (iso > today) return { iso, future: true, filled: false, values: [] };
-      try {
-        const d = await apiGet("/day", { date: iso });
-        if (!d?.ok) return { iso, error: true, filled: false, values: [] };
-        const values = Array.isArray(d.routine) ? d.routine.map((r) => r.value) : [];
-        return { iso, filled: !!d.hasRoutine, values };
-      } catch {
-        return { iso, error: true, filled: false, values: [] };
-      }
-    })
-  );
-  return days;
+  const dates = Array.from({ length: count }, (_, i) => shiftIsoByDays(startIso, i));
+  return mapPool(dates, 8, async (iso) => {
+    const base = { iso, future: iso > today, today: iso === today, filled: false, values: [] };
+    if (base.future) return base;
+    try {
+      const d = await fetchDayCached(iso);
+      if (!d?.ok) return { ...base, error: true };
+      const values = Array.isArray(d.routine) ? d.routine.map((r) => r.value) : [];
+      const filled = !!d.hasRoutine;
+      return { ...base, filled, values, unfilled: iso < today && !filled };
+    } catch {
+      return { ...base, error: true };
+    }
+  });
 }
 
 function renderProductivityFillCard(summary, daysTotal, daysElapsed) {
@@ -5562,6 +5717,50 @@ function renderProductivityMonthBlocks(hostEl, payload) {
     ${renderProductivityFillCard(payload.routineSummary, daysInMonth, elapsed)}`;
 }
 
+function renderProductivityMonthHeat(hostEl, payload, days, monthKey) {
+  const rows = payload.rows;
+  const dim = days.length;
+  const buckets = monthBuckets(days);
+  const today = todayIso();
+
+  const calendar = monthCalendarHtml(days, (d) => {
+    if (d.future) return { cls: "mcal__cell--future" };
+    if (d.error) return { cls: "mcal__cell--future", inner: "?" };
+    if (!d.filled) return d.unfilled ? { cls: "mcal__cell--na", title: "день не заполнен" } : { cls: "" };
+    const n = d.values.filter((v) => Number(v) === 1).length;
+    const lvl = n === 0 ? "p0" : n <= 2 ? "p1" : n <= 4 ? "p2" : n <= 6 ? "p3" : "p4";
+    return { cls: `mcal__cell--${lvl}`, inner: String(n), title: `${n} из ${rows.length}` };
+  });
+
+  const heatRows = rows.map((r, si) => ({
+    label: r.sphere || r.label || "—",
+    vals: buckets.map((bk) => bk.days.filter((d) => d.filled && Number(d.values[si]) === 1).length),
+    goal: Number(r.goal) || 0,
+    fact: Number(r.fact) || 0,
+  }));
+
+  const elapsed = monthKey === today.slice(0, 7) ? Number(today.slice(8, 10)) : monthKey < today.slice(0, 7) ? dim : 0;
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Как шёл месяц (сделано за день)</p>
+      ${calendar}
+      <div class="sport-legend">
+        <span><i class="sport-lg mcal-lg--p1"></i>1–2</span>
+        <span><i class="sport-lg mcal-lg--p2"></i>3–4</span>
+        <span><i class="sport-lg mcal-lg--p3"></i>5–6</span>
+        <span><i class="sport-lg mcal-lg--p4"></i>7–8</span>
+        <span><i class="sport-lg sport-lg--na"></i>день не заполнен</span>
+      </div>
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Сферы по неделям (дней сделано)</p>
+      ${bucketHeatHtml(buckets, heatRows, dim)}
+      ${BUCKET_LEGEND}
+    </section>
+    ${renderProductivityFillCard(payload.routineSummary, dim, elapsed)}`;
+}
+
 async function renderProductivityDetailBlocks(hostEl, payload, period) {
   if (!hostEl) return;
   const rows = payload?.rows;
@@ -5569,11 +5768,24 @@ async function renderProductivityDetailBlocks(hostEl, payload, period) {
     hostEl.innerHTML = '<p class="donut-fallback">Нет данных по продуктивности</p>';
     return;
   }
-  if (period !== "week" || !payload.weekStart) {
+  if (period === "month") {
+    const monthKey = state.productivityDetailMonthKey || state.monthKey;
+    const dim = new Date(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 0).getDate();
+    hostEl.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
+    const mDays = await loadProductivityDays(`${monthKey}-01`, dim);
+    if (state.productivityPeriod !== "month") return;
+    if (mDays.every((d) => d.error)) {
+      renderProductivityMonthBlocks(hostEl, payload);
+      return;
+    }
+    renderProductivityMonthHeat(hostEl, payload, mDays, monthKey);
+    return;
+  }
+  if (!payload.weekStart) {
     renderProductivityMonthBlocks(hostEl, payload);
     return;
   }
-  const days = await loadProductivityWeekDays(payload.weekStart);
+  const days = await loadProductivityDays(payload.weekStart, 7);
   if (state.productivityPeriod !== "week") return;
   if (days.every((d) => d.error)) {
     renderProductivityMonthBlocks(hostEl, payload);
@@ -7106,11 +7318,10 @@ async function refreshSportDetail() {
       throw new Error("Нет данных месяца по спорту");
     }
     state.sportStats = { period: "month", ...data };
-    payload = sportDetailPayload(data);
+    payload = { ...sportDetailPayload(data), monthKey };
   }
 
   state.sportView = { payload, period: state.sportPeriod };
-  state.sportWeekDays = null;
   await renderSportView();
 }
 
@@ -7130,7 +7341,6 @@ async function openSportDetail() {
   state.sportPeriod = "week";
   setSportPeriod("week");
   state.sportView = null;
-  state.sportWeekDays = null;
   syncSportHideRunToggle();
   state.sportDetailMonthKey = currentMonthKey();
   state.weekAnchorDate = todayIso();
@@ -7237,8 +7447,13 @@ function sportFieldFilled(def) {
   return Boolean((state.sportValues.get(def.col) ?? "").trim());
 }
 
+/** Скрытые в форме поля остаются в state.sportValues и уходят в save как раньше. */
+function sportBlockVisibleFields(block) {
+  return block.fields.filter((d) => !d.hidden);
+}
+
 function sportBlockFilledFields(block) {
-  return block.fields.filter(sportFieldFilled);
+  return sportBlockVisibleFields(block).filter(sportFieldFilled);
 }
 
 function sportPreviewRowHtml(def) {
@@ -7264,7 +7479,7 @@ function renderSportFields(opts = {}) {
     const hasFillClass = filled.length ? " sport-block--has-fill" : "";
     const fieldsHtml = preview
       ? filled.map(sportPreviewRowHtml).join("")
-      : block.fields.map((d) => sportInputHtml(d, idPrefix)).join("");
+      : sportBlockVisibleFields(block).map((d) => sportInputHtml(d, idPrefix)).join("");
 
     return `
       <section class="sport-block${divider}${hasFillClass}" data-sport-block="${block.id}">
