@@ -11239,8 +11239,8 @@ body {
 
 .prod-heat {
   display: grid;
-  grid-template-columns: minmax(70px, 1fr) repeat(7, 28px) 40px;
-  gap: 6px 4px;
+  grid-template-columns: minmax(80px, 1fr) repeat(7, 26px) 36px;
+  gap: 6px 3px;
   align-items: center;
   justify-content: space-between;
 }
@@ -11256,10 +11256,10 @@ body {
 }
 
 .prod-heat__name {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .prod-heat__name--foot {
@@ -11272,8 +11272,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--card);
