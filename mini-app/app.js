@@ -5206,18 +5206,6 @@ function sportTotalStep(v) {
   return 0;
 }
 
-function sportDayTotalHtml(d, cls) {
-  if (d.future) return `<span class="${cls} sport-tot--future">—</span>`;
-  if (d.error) return `<span class="${cls} sport-tot--future">?</span>`;
-  const has = sportDayHasVisible(d);
-  if (!has) {
-    if (d.unfilled) return `<span class="${cls} sport-tot--na" title="день не заполнен"></span>`;
-    return `<span class="${cls} sport-tot--none">нет<br>записей</span>`;
-  }
-  const m = Math.round(sportDayMinutes(d));
-  return `<span class="${cls} sport-tot--t${sportTotalStep(m)}">${m}</span>`;
-}
-
 const SPORT_LEGEND_CELL = `
   <div class="sport-legend">
     <span class="sport-legend__t">В клетке, мин</span>
@@ -5229,7 +5217,7 @@ const SPORT_LEGEND_CELL = `
 
 const SPORT_LEGEND_TOTAL = `
   <div class="sport-legend">
-    <span class="sport-legend__t">Σ за день</span>
+    <span class="sport-legend__t">Спорт за день, мин</span>
     <span><i class="sport-lg sport-lg--t0"></i>&lt;30</span>
     <span><i class="sport-lg sport-lg--t1"></i>30–59</span>
     <span><i class="sport-lg sport-lg--t2"></i>60–89</span>
@@ -5276,8 +5264,6 @@ function renderSportHeatmap(hostEl, payload, days) {
     })
     .join("");
 
-  const sumCells = days.map((d) => sportDayTotalHtml(d, "sport-tot")).join("");
-
   const kmRows = SPORT_KM_ROWS.filter((r) => !(state.sportHideRun && r.run));
   const kmHtml = kmRows
     .map((r) => {
@@ -5305,11 +5291,7 @@ function renderSportHeatmap(hostEl, payload, days) {
         <span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>нед.</span></span>
         ${rowHtml}
       </div>
-      <div class="sport-heat sport-heat--sum">
-        <span class="sport-heat__name sport-heat__name--foot">Σ мин</span>${sumCells}<span></span>
-      </div>
       ${SPORT_LEGEND_CELL}
-      ${SPORT_LEGEND_TOTAL}
       ${SPORT_LEGEND_NA}
     </section>
     <section class="prod-heat-card sport-heat-card">
@@ -5407,7 +5389,7 @@ function renderSportMonthHeat(hostEl, payload, days) {
       return d.unfilled ? { cls: "mcal__cell--na", title: "день не заполнен" } : { cls: "", inner: "" };
     }
     const m = Math.round(sportDayMinutes(d));
-    return { cls: `sport-tot--t${sportTotalStep(m)}`, inner: String(m), title: `${m} мин` };
+    return { cls: `sport-tot--t${sportTotalStep(m)}`, inner: "", title: `${m} мин` };
   });
 
   const minRows = SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run)).map((r) => {
@@ -5580,7 +5562,7 @@ async function loadProductivityDays(startIso, count) {
       const d = await fetchDayCached(iso);
       if (!d?.ok) return { ...base, error: true };
       const values = Array.isArray(d.routine) ? d.routine.map((r) => r.value) : [];
-      const filled = !!d.hasRoutine;
+      const filled = !!(d.hasRoutine || d.hasSport);
       return { ...base, filled, values, unfilled: iso < today && !filled };
     } catch {
       return { ...base, error: true };
@@ -5619,7 +5601,11 @@ function renderProductivityHeatmap(hostEl, payload, days) {
     .map((r, si) => {
       const cells = days
         .map((d) => {
-          if (!d.filled) return '<span class="prod-heat__cell prod-heat__cell--na" title="день не заполнен"></span>';
+          if (!d.filled) {
+            return d.unfilled
+              ? '<span class="prod-heat__cell prod-heat__cell--na" title="день не заполнен"></span>'
+              : '<span class="prod-heat__cell"></span>';
+          }
           return Number(d.values[si]) === 1
             ? '<span class="prod-heat__cell prod-heat__cell--on" title="сделано">✓</span>'
             : '<span class="prod-heat__cell" title="не сделано"></span>';

@@ -11288,7 +11288,7 @@ body {
 }
 
 .prod-heat__cell--na {
-  background: repeating-linear-gradient(135deg, #e5e9f0 0 3px, #f2f4f7 3px 6px);
+  background: repeating-linear-gradient(135deg, #c3cad6 0 3px, #f4f6f9 3px 7px);
 }
 
 .prod-heat__total {
@@ -11498,10 +11498,8 @@ body {
 .sport-heat__cell--s2 { background: #2f8fc0; border-color: transparent; color: #fff; }
 .sport-heat__cell--s3 { background: #14407a; border-color: transparent; color: #fff; }
 
-.sport-heat__cell--na,
-.sport-tot--na,
-.mcal__cell--na {
-  background: repeating-linear-gradient(135deg, #e5e9f0 0 3px, #f2f4f7 3px 6px);
+.sport-heat__cell--na {
+  background: repeating-linear-gradient(135deg, #c3cad6 0 3px, #f4f6f9 3px 7px);
 }
 
 .sport-heat__total {
@@ -11601,7 +11599,7 @@ body {
 .sport-lg--t1 { background: #f0c35a; border-color: transparent; }
 .sport-lg--t2 { background: #e38b2b; border-color: transparent; }
 .sport-lg--t3 { background: #b4481d; border-color: transparent; }
-.sport-lg--na { background: repeating-linear-gradient(135deg, #cfd5de 0 2px, #f2f4f7 2px 4px); }
+.sport-lg--na { background: repeating-linear-gradient(135deg, #b4bcc9 0 2px, #f4f6f9 2px 4px); }
 .bh-lg--lo { background: color-mix(in srgb, var(--red) 30%, #fff); border-color: transparent; }
 .bh-lg--mid { background: color-mix(in srgb, var(--yellow) 45%, #fff); border-color: transparent; }
 .bh-lg--hi { background: var(--green); border-color: transparent; }
@@ -11658,6 +11656,11 @@ body {
   background: transparent;
   border-style: dashed;
   color: var(--hint);
+}
+
+.mcal__cell.mcal__cell--na {
+  background: repeating-linear-gradient(135deg, #c3cad6 0 3px, #f4f6f9 3px 7px);
+  border-color: var(--border);
 }
 
 .mcal__cell--today {
