@@ -11222,3 +11222,151 @@ body {
   background: var(--bg);
   color: var(--text);
 }
+
+/* Продуктивность: тепловая карта недели */
+.prod-heat-card,
+.prod-fill {
+  margin-top: 12px;
+  padding: 12px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.prod-heat-card .radar-block__title {
+  margin: 0 0 10px 4px;
+}
+
+.prod-heat {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) repeat(7, 28px) 40px;
+  gap: 6px 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.prod-heat__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--hint);
+}
+
+.prod-heat__name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.prod-heat__name--foot {
+  font-size: 10px;
+  color: var(--hint);
+  margin-top: 4px;
+}
+
+.prod-heat__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.prod-heat__cell--on {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.prod-heat__cell--na {
+  background: repeating-linear-gradient(135deg, #e5e9f0 0 3px, #f2f4f7 3px 6px);
+}
+
+.prod-heat__total {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.prod-heat__day-n {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.prod-heat__day-n--na {
+  color: var(--hint);
+}
+
+.prod-heat__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--hint);
+}
+
+.prod-heat__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.prod-heat__lg {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.prod-heat__lg--on {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.prod-heat__lg--na {
+  background: repeating-linear-gradient(135deg, #cfd5de 0 2px, #f2f4f7 2px 4px);
+}
+
+.prod-fill__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 4px;
+}
+
+.prod-fill__title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--hint);
+}
+
+.prod-fill__main {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.prod-fill__sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 4px 0;
+  font-size: 12px;
+  color: var(--hint);
+}

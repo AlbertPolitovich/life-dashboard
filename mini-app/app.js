@@ -681,8 +681,6 @@ const els = {
   nutritionSheetSubmit: document.getElementById("nutritionSheetSubmit"),
   flowDetailProductivity: document.getElementById("flowDetailProductivity"),
   productivityStrip: document.getElementById("productivityStrip"),
-  productivityRadarBlock: document.getElementById("productivityRadarBlock"),
-  productivityRadarChart: document.getElementById("productivityRadarChart"),
   productivityDetailBlocks: document.getElementById("productivityDetailBlocks"),
   flowDetailSport: document.getElementById("flowDetailSport"),
   sportStrip: document.getElementById("sportStrip"),
@@ -5140,47 +5138,193 @@ function productivityDetailPayload(data, rows) {
   return {
     rows,
     weekLabel: data.weekLabel,
+    weekStart: data.weekStart,
     daysOverlap: data.daysOverlap,
+    routineSummary: data.routineSummary || null,
     stats,
   };
 }
 
-function renderProductivityRadarSection(rows) {
-  const block = els.productivityRadarBlock;
-  const canvas = els.productivityRadarChart;
-  if (!block || !canvas) return;
-  if (!Array.isArray(rows) || !rows.length) {
-    setElHidden(block, true);
-    return;
-  }
-  setElHidden(block, false);
-  renderProductivityRadar(canvas, rows);
+const HEAT_WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
+function heatPctColor(pct) {
+  if (pct >= 100) return "var(--green)";
+  if (pct >= 50) return "var(--yellow)";
+  return "var(--red)";
 }
 
-function renderProductivityDetailBlocks(hostEl, rows) {
+function heatDayColor(n) {
+  if (n >= 5) return "var(--green)";
+  if (n >= 3) return "var(--yellow)";
+  return "var(--red)";
+}
+
+async function loadProductivityWeekDays(weekStart) {
+  const today = todayIso();
+  const dates = Array.from({ length: 7 }, (_, i) => shiftIsoByDays(weekStart, i));
+  const days = await Promise.all(
+    dates.map(async (iso) => {
+      if (iso > today) return { iso, future: true, filled: false, values: [] };
+      try {
+        const d = await apiGet("/day", { date: iso });
+        if (!d?.ok) return { iso, error: true, filled: false, values: [] };
+        const values = Array.isArray(d.routine) ? d.routine.map((r) => r.value) : [];
+        return { iso, filled: !!d.hasRoutine, values };
+      } catch {
+        return { iso, error: true, filled: false, values: [] };
+      }
+    })
+  );
+  return days;
+}
+
+function renderProductivityFillCard(summary, daysTotal, daysElapsed) {
+  if (!summary || !Number.isFinite(Number(summary.savedDays))) return "";
+  const saved = Number(summary.savedDays) || 0;
+  const done = Number(summary.done) || 0;
+  const total = Number(summary.total) || 0;
+  const perDay = saved > 0 ? (done / saved).toFixed(1).replace(".", ",") : null;
+  const denom = daysElapsed != null && daysElapsed > 0 ? daysElapsed : daysTotal;
+  return `
+    <section class="prod-fill">
+      <div class="prod-fill__head">
+        <span class="prod-fill__title">Заполнено</span>
+        <span class="prod-fill__main">${saved} из ${denom} дн.</span>
+      </div>
+      <div class="prod-fill__sub">
+        <span>${saved > 0 ? `отмечено ${done} из ${total} возможных (${Number(summary.pct) || 0}%)` : "нет данных"}</span>
+        ${perDay ? `<span>~${perDay} в день</span>` : ""}
+      </div>
+    </section>`;
+}
+
+function renderProductivityHeatmap(hostEl, payload, days) {
+  const rows = payload.rows;
+  const cols = days.map((d, i) => {
+    const day = Number(d.iso.slice(8, 10));
+    return `<span class="prod-heat__col"><span>${HEAT_WEEKDAYS[i]}</span><span>${day}</span></span>`;
+  });
+
+  const rowHtml = rows
+    .map((r, si) => {
+      const cells = days
+        .map((d) => {
+          if (!d.filled) return '<span class="prod-heat__cell prod-heat__cell--na" title="день не заполнен"></span>';
+          return Number(d.values[si]) === 1
+            ? '<span class="prod-heat__cell prod-heat__cell--on" title="сделано">✓</span>'
+            : '<span class="prod-heat__cell" title="не сделано"></span>';
+        })
+        .join("");
+      const goal = Number(r.goal) || 0;
+      const fact = Number(r.fact) || 0;
+      const color = goal > 0 ? heatPctColor((fact / goal) * 100) : "var(--hint)";
+      const over = goal > 0 && fact > goal ? ` title="+${fact - goal} сверх цели"` : "";
+      return `
+        <span class="prod-heat__name">${escapeHtml(r.sphere || r.label || "—")}</span>
+        ${cells}
+        <span class="prod-heat__total" style="color:${color}"${over}>${fact}/${goal}</span>`;
+    })
+    .join("");
+
+  const dayTotals = days
+    .map((d) => {
+      if (!d.filled) return '<span class="prod-heat__day-n prod-heat__day-n--na">—</span>';
+      const n = d.values.filter((v) => Number(v) === 1).length;
+      return `<span class="prod-heat__day-n" style="color:${heatDayColor(n)}">${n}</span>`;
+    })
+    .join("");
+
+  const today = todayIso();
+  const elapsed = days.filter((d) => d.iso <= today).length;
+  const anyData = days.some((d) => d.filled);
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card">
+      <p class="radar-block__title">Как шла неделя</p>
+      <div class="prod-heat">
+        <span></span>${cols.join("")}<span class="prod-heat__col prod-heat__col--total"><span>факт/</span><span>цель</span></span>
+        ${rowHtml}
+        <span class="prod-heat__name prod-heat__name--foot">день N/8</span>${dayTotals}<span></span>
+      </div>
+      <div class="prod-heat__legend">
+        <span><i class="prod-heat__lg prod-heat__lg--on"></i>сделано</span>
+        <span><i class="prod-heat__lg"></i>не сделано</span>
+        <span><i class="prod-heat__lg prod-heat__lg--na"></i>день не заполнен</span>
+      </div>
+      ${anyData ? "" : '<p class="donut-fallback">Нет данных по дням</p>'}
+    </section>
+    ${renderProductivityFillCard(payload.routineSummary, 7, elapsed)}`;
+}
+
+function renderProductivityMonthBlocks(hostEl, payload) {
+  const rows = payload.rows;
+  const rowHtml = rows
+    .map((r) => {
+      const goal = Number(r.goal) || 0;
+      const fact = Number(r.fact) || 0;
+      const label = escapeHtml(r.sphere || r.label || "—");
+      if (goal <= 0) {
+        return `
+          <div class="sport-metric__row sport-metric__row--stat">
+            <span class="sport-metric__name">${label}</span>
+            <span class="sport-metric__nums">${fact}</span>
+          </div>`;
+      }
+      const rawPct = Math.round((fact / goal) * 100);
+      const barPct = Math.min(100, rawPct);
+      const color = heatPctColor(rawPct);
+      const over = fact > goal ? ` · +${fact - goal}` : "";
+      return `
+        <div class="sport-metric__row">
+          <span class="sport-metric__name">${label}</span>
+          <div class="sport-metric__bar-wrap">
+            <div class="finance-plan-row__bars" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100" aria-label="${label}">
+              <div class="finance-plan-row__plan" style="width:100%"></div>
+              <div class="finance-plan-row__fact" style="width:${barPct}%;background:${color}"></div>
+            </div>
+          </div>
+          <div class="sport-metric__pct">
+            <span class="sport-metric__pct-val" style="color:${color}">${rawPct}%</span>
+            <span class="sport-metric__pct-sub">${fact} / ${goal}${over}</span>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  const monthKey = state.productivityDetailMonthKey || state.monthKey;
+  const [y, m] = monthKey.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const today = todayIso();
+  const elapsed =
+    monthKey === today.slice(0, 7)
+      ? Number(today.slice(8, 10))
+      : monthKey < today.slice(0, 7)
+        ? daysInMonth
+        : 0;
+
+  hostEl.innerHTML = `
+    <section class="sport-metric sport-metric--plain">${rowHtml}</section>
+    ${renderProductivityFillCard(payload.routineSummary, daysInMonth, elapsed)}`;
+}
+
+async function renderProductivityDetailBlocks(hostEl, payload, period) {
   if (!hostEl) return;
+  const rows = payload?.rows;
   if (!Array.isArray(rows) || !rows.length) {
     hostEl.innerHTML = '<p class="donut-fallback">Нет данных по продуктивности</p>';
     return;
   }
-
-  hostEl.innerHTML = `
-    <section class="sport-metric sport-metric--plain">
-      ${rows
-        .map((r) =>
-          renderSportDetailBarRow(
-            {
-              displayLabel: r.sphere || r.label || "—",
-              fact: r.fact,
-              goal: r.goal,
-              progress: r.progress,
-              unit: "",
-            },
-            "var(--link)"
-          )
-        )
-        .join("")}
-    </section>`;
+  if (period !== "week" || !payload.weekStart) {
+    renderProductivityMonthBlocks(hostEl, payload);
+    return;
+  }
+  const days = await loadProductivityWeekDays(payload.weekStart);
+  if (state.productivityPeriod !== "week") return;
+  if (days.every((d) => d.error)) {
+    renderProductivityMonthBlocks(hostEl, payload);
+    return;
+  }
+  renderProductivityHeatmap(hostEl, payload, days);
 }
 
 function renderProductivityProgressStrip(el, payload, period) {
@@ -6459,8 +6603,11 @@ async function refreshProductivityDetail() {
     payload,
     state.productivityPeriod
   );
-  renderProductivityRadarSection(payload?.rows);
-  renderProductivityDetailBlocks(els.productivityDetailBlocks, payload?.rows);
+  await renderProductivityDetailBlocks(
+    els.productivityDetailBlocks,
+    payload,
+    state.productivityPeriod
+  );
 }
 
 async function openProductivityDetail() {
@@ -6471,14 +6618,12 @@ async function openProductivityDetail() {
   setScreen("detailProductivity");
   els.productivityStrip.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
   if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-  setElHidden(els.productivityRadarBlock, true);
   try {
     await refreshProductivityDetail();
   } catch (err) {
     els.productivityStrip.innerHTML = `<p class="donut-fallback">${escapeHtml(String(err.message || err))}</p>`;
     if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-    setElHidden(els.productivityRadarBlock, true);
-  }
+    }
 }
 
 function openKpiDetail(id) {
@@ -7644,14 +7789,12 @@ async function bootstrap() {
       setProductivityPeriod(period);
       els.productivityStrip.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
       if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-      setElHidden(els.productivityRadarBlock, true);
-      try {
+          try {
         await refreshProductivityDetail();
       } catch (err) {
         els.productivityStrip.innerHTML = `<p class="donut-fallback">${escapeHtml(String(err.message || err))}</p>`;
         if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-        setElHidden(els.productivityRadarBlock, true);
-      }
+            }
     });
   });
 
