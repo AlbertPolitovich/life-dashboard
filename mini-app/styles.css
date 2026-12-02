@@ -3836,21 +3836,30 @@ button.kpi-card:active {
 .routine-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 10px;
+  gap: 8px;
 }
 
 .routine-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 4px 0;
-  border: none;
-  background: none;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
   text-align: left;
   font: inherit;
   color: var(--text);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.routine-row.is-on {
+  background: rgba(31, 138, 101, 0.13);
+  border-color: rgba(31, 138, 101, 0.55);
+  color: #17664b;
 }
 
 .routine-row:disabled {
@@ -3859,10 +3868,12 @@ button.kpi-card:active {
 }
 
 .routine-dot {
-  width: 14px;
-  height: 14px;
+  position: relative;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   border: 2px solid #c7c7cc;
+  box-sizing: border-box;
   flex-shrink: 0;
   transition: background 0.15s, border-color 0.15s;
 }
@@ -3872,10 +3883,23 @@ button.kpi-card:active {
   background: var(--green);
 }
 
+.routine-row.is-on .routine-dot::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
 .routine-row__label {
-  font-size: 13px;
+  font-size: 14.5px;
+  font-weight: 600;
   line-height: 1.25;
-  word-break: break-word;
+  white-space: nowrap;
 }
 
 .sport-fields {

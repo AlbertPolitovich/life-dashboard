@@ -5823,7 +5823,7 @@ function formatDateLine(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   const wd = WEEKDAY_SHORT[dt.getDay()];
-  const monthName = MONTH_NAMES[m - 1]?.toLowerCase() || "";
+  const monthName = MONTH_GENITIVE[m - 1] || "";
   return `${wd}, ${d} ${monthName}`;
 }
 
@@ -7387,8 +7387,8 @@ function renderRoutineGrid() {
       const onClass = r.on ? "is-on" : "";
       return `
         <button type="button" class="routine-row ${onClass}" data-idx="${i}" aria-pressed="${r.on}">
-          <span class="routine-dot"></span>
-          <span class="routine-row__label">${r.name}</span>
+          <span class="routine-dot" aria-hidden="true"></span>
+          <span class="routine-row__label">${escapeHtml(r.name.charAt(0).toUpperCase() + r.name.slice(1))}</span>
         </button>`;
     })
     .join("");
