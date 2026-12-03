@@ -51,6 +51,25 @@
     misc: "Прочее",
   };
 
+  const REPAIR_CATEGORY_ORDER = ["plumbing", "furniture", "appliances"];
+  const REPAIR_CATEGORY_LABELS = {
+    plumbing: "Сантехника",
+    furniture: "Мебель",
+    appliances: "Бытовая техника",
+  };
+
+  const HIDDEN_KVARTPLATA_PAYMENTS = new Set([
+    "2026-11-10|10269",
+    "2026-10-06|9661",
+    "2026-09-07|7634",
+    "2026-08-03|14580",
+    "2026-07-02|10514",
+    "2026-06-15|17078",
+    "2026-05-15|11350",
+    "2026-04-15|9439",
+    "2026-03-15|7876",
+  ]);
+
   const MORTGAGE_ALLOC_KINDS = [
     { value: "payment", label: "Платёж по ипотеке", ledgerLabel: "платеж по ипотеке" },
     { value: "insurance", label: "Страховка", ledgerLabel: "страховка" },
@@ -120,6 +139,7 @@
     detailMortgageSchedule: null,
     detailTech: null,
     detailAllocations: [],
+    detailRepairAllocations: [],
     carStatsYears: [],
     carStatsYear: null,
     carStatsCache: {},
@@ -883,6 +903,47 @@
       </div>`;
   }
 
+  function isHiddenKvartplata(a) {
+    return (
+      a?.bucket === "kvartplata" &&
+      HIDDEN_KVARTPLATA_PAYMENTS.has(`${a.txDate}|${Math.round(Number(a.amount) || 0)}`)
+    );
+  }
+
+  function kvartplataView(summary) {
+    const hidden = (led.detailAllocations || []).filter(isHiddenKvartplata);
+    const allocations = (led.detailAllocations || []).filter(
+      (a) => a.bucket === "kvartplata" && !isHiddenKvartplata(a)
+    );
+    if (!hidden.length) {
+      return {
+        monthly: summary?.kvartplataMonthly || [],
+        stats: summary?.kvartplataStats || {},
+        allocations,
+      };
+    }
+    const cut = {};
+    hidden.forEach((a) => {
+      const ym = String(a.txDate).slice(0, 7);
+      cut[ym] = (cut[ym] || 0) + (Number(a.amount) || 0);
+    });
+    const monthly = (summary?.kvartplataMonthly || [])
+      .map((m) => ({ ...m, total: Math.max(0, (Number(m.total) || 0) - (cut[m.yearMonth] || 0)) }))
+      .filter((m) => m.total > 0.5);
+    const amounts = monthly.map((m) => m.total).sort((x, y) => x - y);
+    const total = amounts.reduce((acc, v) => acc + v, 0);
+    const mid = Math.floor(amounts.length / 2);
+    const stats = amounts.length
+      ? {
+          total,
+          count: amounts.length,
+          avg: total / amounts.length,
+          median: amounts.length % 2 ? amounts[mid] : (amounts[mid - 1] + amounts[mid]) / 2,
+        }
+      : { total: 0, avg: null, median: null, count: 0 };
+    return { monthly, stats, allocations };
+  }
+
   function renderKvartplataBlock(monthly, stats, chartId) {
     return renderMonthlyBarBlock("Кварплата", monthly, stats, chartId);
   }
@@ -903,8 +964,7 @@
 
     const progress = apartmentProgress(summary);
     const allTime = summary.allTimeTotals || {};
-    const kvartMonthly = summary.kvartplataMonthly || [];
-    const kvartStats = summary.kvartplataStats || {};
+    const { monthly: kvartMonthly, stats: kvartStats } = kvartplataView(summary);
 
     const repairTotal = (Number(allTime.repair) || 0) + (Number(allTime.misc) || 0);
 
@@ -990,57 +1050,14 @@
           )}</strong> (20% от ${esc(formatRub(next.paymentTotal))})</p>`
         : "";
 
-    const paidRows = (schedule?.rows || []).filter((r) => r.isPaid).slice(-3);
-    const upcoming = (schedule?.rows || []).filter((r) => !r.isPaid && r.paymentTotal > 0).slice(0, 3);
-    const scheduleList = [...paidRows, ...upcoming]
-      .map(
-        (row) => `
-        <div class="ledger-mortgage-schedule-row${row.isPaid ? " is-paid" : ""}">
-          <span>${esc(formatDateRu(row.dueDate))}</span>
-          <span>${esc(formatRub(row.paymentTotal))}</span>
-          <span>${row.isPaid ? "✓" : ""}</span>
-        </div>`
-      )
-      .join("");
-
-    const paymentDetails = (progress.paymentDetails || [])
-      .map(
-        (row) => `
-        <div class="ledger-mortgage-pay-row">
-          <span>${esc(formatDateRu(row.txDate))}</span>
-          <span>${esc(formatRub(row.transferred))}</span>
-          <span class="ledger-mortgage-pay-row__applied">−${esc(formatRub(row.applied))}</span>
-          ${Number(row.earlyExtra) > 0 ? `<span class="ledger-mortgage-pay-row__early">досрочно ${esc(formatRub(row.earlyExtra))}</span>` : ""}
-          ${Number(row.surplus) > 0 ? `<span class="ledger-mortgage-pay-row__surplus">+${esc(formatRub(row.surplus))} счёт</span>` : ""}
-        </div>`
-      )
-      .join("");
-
     els.apartmentMortgagePanel.innerHTML = `
       ${renderMortgageProgressBar(progress)}
       ${scheduleHint}
-      ${
-        paymentDetails
-          ? `<div class="ledger-mortgage-section">
-              <p class="section-counter">Фактические платежи</p>
-              <p class="ledger-tech-meta">перевод · списано банком · остаток на счёте</p>
-              <div class="ledger-mortgage-pay-list">${paymentDetails}</div>
-            </div>`
-          : ""
-      }
       ${renderAncillaryBlock(progress)}
       <div class="ledger-mortgage-section">
         <p class="section-counter">Страховка по годам</p>
         ${renderInsuranceYoY(progress.insuranceByYear)}
-      </div>
-      ${
-        scheduleList
-          ? `<div class="ledger-mortgage-section">
-              <p class="section-counter">График · оплачено ${schedule?.paidCount || 0}</p>
-              <div class="ledger-mortgage-schedule">${scheduleList}</div>
-            </div>`
-          : ""
-      }`;
+      </div>`;
   }
 
   function renderApartmentRepairPanel() {
@@ -1050,8 +1067,19 @@
 
     const summary = led.detailSummaries.apartment;
     const allTime = summary?.allTimeTotals || {};
-    const repair = Number(allTime.repair) || 0;
+    const repairAll = Number(allTime.repair) || 0;
     const misc = Number(allTime.misc) || 0;
+    const categoryTotals = {};
+    (led.detailRepairAllocations || []).forEach((a) => {
+      if (REPAIR_CATEGORY_LABELS[a.subBucket]) {
+        categoryTotals[a.subBucket] = (categoryTotals[a.subBucket] || 0) + (Number(a.amount) || 0);
+      }
+    });
+    const categoryTiles = REPAIR_CATEGORY_ORDER.filter((key) => categoryTotals[key] > 0)
+      .map((key) => renderApartmentKpiTile(REPAIR_CATEGORY_LABELS[key], categoryTotals[key], "finance-tile--repair"))
+      .join("");
+    const categoriesSum = Object.values(categoryTotals).reduce((acc, v) => acc + v, 0);
+    const repair = Math.max(0, repairAll - categoriesSum);
     const monthly = summary?.repairMonthly || [];
     const stats = summary?.repairStats || {};
     const year = led.detailYear;
@@ -1060,7 +1088,8 @@
       <div class="ledger-simple-total ledger-kpi-stack">
         ${renderApartmentKpiTile("Ремонт", repair, "finance-tile--repair")}
         ${renderApartmentKpiTile("Разное", misc, "finance-tile--cushion")}
-        ${renderApartmentKpiTile("Всего", repair + misc, "finance-tile--violet")}
+        ${categoryTiles}
+        ${renderApartmentKpiTile("Всего", repairAll + misc, "finance-tile--violet")}
       </div>
       <p class="ledger-overview-year">${year}</p>
       ${renderRepairMonthlyBlock(monthly, stats, "ledgerRepairBars")}`;
@@ -1081,10 +1110,8 @@
     if (!asset || asset.kind !== "apartment") return;
 
     const summary = led.detailSummaries.apartment;
-    const monthly = summary?.kvartplataMonthly || [];
-    const stats = summary?.kvartplataStats || {};
+    const { monthly, stats, allocations } = kvartplataView(summary);
     const year = led.detailYear;
-    const allocations = (led.detailAllocations || []).filter((a) => a.bucket === "kvartplata");
 
     els.apartmentKvartplataPanel.innerHTML = `
       ${renderKvartMeterReminder("ledger-kvart-reminder")}
@@ -1945,12 +1972,14 @@
     let allocations = [];
 
     if (asset.kind === "apartment") {
-      const [summary, allocData, schedule] = await Promise.all([
+      const [summary, allocData, schedule, repairAllocData] = await Promise.all([
         api.apiGet("/ledger/apartment/summary", { assetId: asset.id, year }),
         api.apiGet("/ledger/allocations", { assetId: asset.id, year }),
         api.apiGet("/ledger/mortgage/schedule", { assetId: asset.id }),
+        api.apiGet("/ledger/allocations", { assetId: asset.id, bucket: "repair" }),
       ]);
       summaries.apartment = summary;
+      led.detailRepairAllocations = repairAllocData?.allocations || [];
       led.detailMortgageSchedule = schedule?.ok ? schedule : null;
       allocations = allocData?.allocations || [];
     } else {
@@ -2202,7 +2231,22 @@
     }
   }
 
+  function syncAllocRepairFields() {
+    const asset = allocAssetSelected();
+    const show = asset?.kind === "apartment" && (els.allocBucket?.value || "") === "repair";
+    setElHidden(els.allocRepairFields, !show);
+    if (!show || !els.allocRepairCategory) return;
+    if (els.allocRepairCategory.options.length) return;
+    els.allocRepairCategory.innerHTML = [
+      '<option value="" selected>Без категории</option>',
+      ...REPAIR_CATEGORY_ORDER.map(
+        (value) => `<option value="${value}">${esc(REPAIR_CATEGORY_LABELS[value])}</option>`
+      ),
+    ].join("");
+  }
+
   function syncAllocExtraFields(hint) {
+    syncAllocRepairFields();
     syncAllocCarFields(hint?.car || hint);
     syncAllocMortgageFields(hint?.mortgage || hint);
   }
@@ -2224,6 +2268,7 @@
   function openAllocSheet(item) {
     if (!item || !els.allocSheet) return;
     led.allocItem = item;
+    if (els.allocRepairCategory) els.allocRepairCategory.value = "";
     const tx = item.transaction || {};
     const asset = item.suggestedAsset || led.assets[0];
     let bucket = item.suggestedBucket || "";
@@ -2334,6 +2379,11 @@
       }
     }
 
+    if (asset?.kind === "apartment" && bucket === "repair") {
+      const category = els.allocRepairCategory?.value;
+      if (category) body.subBucket = category;
+    }
+
     if (asset?.kind === "apartment" && bucket === "mortgage") {
       const mortgageKind = els.allocMortgageKind?.value;
       if (!mortgageKind) {
@@ -2431,6 +2481,8 @@
     els.allocBucket = $("ledgerAllocBucket");
     els.allocMortgageFields = $("ledgerAllocMortgageFields");
     els.allocMortgageKind = $("ledgerAllocMortgageKind");
+    els.allocRepairFields = $("ledgerAllocRepairFields");
+    els.allocRepairCategory = $("ledgerAllocRepairCategory");
     els.allocCarFields = $("ledgerAllocCarFields");
     els.allocConsumableFields = $("ledgerAllocConsumableFields");
     els.allocConsumableSub = $("ledgerAllocConsumableSub");
