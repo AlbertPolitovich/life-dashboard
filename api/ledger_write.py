@@ -408,10 +408,6 @@ def save_loan_config(conn: psycopg.Connection, asset_id: int, body: dict[str, An
     return {"ok": True, "config": mortgage_config_to_api(row), "asset": asset_to_api(asset)}
 
 
-def save_mortgage_config(conn: psycopg.Connection, asset_id: int, body: dict[str, Any]) -> dict[str, Any]:
-    return save_loan_config(conn, asset_id, body)
-
-
 def _parse_purchase_date(body: dict[str, Any]) -> date | None:
     raw = str(body.get("purchaseDate") or body.get("purchase_date") or "").strip()
     if not raw:

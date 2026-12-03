@@ -2,17 +2,33 @@
 
 from __future__ import annotations
 
-import _bootstrap  # noqa: F401 — bot/ на sys.path
-
 import re
+from dataclasses import dataclass
 from datetime import date
 
 import asyncpg
-from data_store import PrepareDayResult, SheetsError
 from sport_fields import PACE_COL_1BASED
 from month_goals_setup import upsert_month_goals
 from sport_parse import parse_sport_number
 from spheres import SPHERES
+
+
+class SheetsError(Exception):
+    pass
+
+
+@dataclass
+class PrepareDayResult:
+    month_title: str
+    day: int
+    row: int
+    existed: bool
+    created_tab: bool = False
+    routine_done: dict[str, bool] | None = None
+    sport_filled: dict[str, str] | None = None
+    diary_text: str | None = None
+    diary_day: int | None = None
+    diary_date_display: str | None = None
 
 # Колонки J–V листа (1-based), как в apps-script-doGet.gs
 SPORT_WRITE_COLS = frozenset(range(10, 23))

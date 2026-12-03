@@ -21,19 +21,18 @@
 | БД | Postgres `life_dashboard` · контейнер `life_dashboard_pg` · прод-юзер `lifeapp` |
 | Локально | `docker compose up -d` (юзер `life`/`life`) → `cd api && ./run.sh` → http://127.0.0.1:8765/mini-app/ |
 | Сборка | **нет** `package.json` / npm — статика + Python |
-| Env | `api/.env.example` (`DATABASE_URL=…`) · секреты в `api/.env`, `bot/.env`, `!bot_SQL/.env.sql` (**не читать в чат**) |
+| Env | `api/.env.example` (`DATABASE_URL=…`, `TELEGRAM_BOT_TOKEN=…`) · секреты в `api/.env` (**не читать в чат**) |
 | GitHub | https://github.com/AlbertPolitovich/life-dashboard · remote `origin` (SSH) · после коммита — `git push` (не MCP) |
 
 ```bash
 ./deploy/deploy-dual.sh selectel   # код
-# !bot_SQL/ — отдельный rsync только если правим SQL-бота/auth
 ```
 
 **Локальный запуск (кратко):**
 
 ```bash
 docker compose up -d
-cd api && ./run.sh          # нужен ../bot/.venv
+cd api && ./run.sh          # .venv (или ../bot/.venv, если остался локально)
 # открыть http://127.0.0.1:8765/mini-app/
 ```
 
@@ -182,8 +181,7 @@ KPI 2×2 → Заполнить → КБЖУ → Финансы → Дневни
 | Дневник | ✅; экспорт → Obsidian — **вручную агентом по запросу** | `context_bot_diary.md` |
 | Ledger | ✅; сверка ипотеки / Audi split — по нужде | `context_bot_ledger.md` |
 | VPN | ✅ Xray + RU gateway; dual-API NL снят | `context_bot_freakingWG.md` |
-| Sheets-бот `bot/` + корневой `index.html` + Apps Script | **legacy — не для ежедневной работы** | `context_bot_appscript.md` / `context_html_appscript.md` |
-| SQL-бот `!bot_SQL/` | запасной fill / лаборатория | `context_bot_to_sql.md` |
+| Чистка мёртвого кода (дек. 2026) | ✅ cache-bust `?v=20261203-cleanup`; удалены `bot/`, `!bot_SQL/`, legacy HTML/Apps Script/промпты, мёртвые JS/CSS/4 ручки API; общие модули перенесены в `api/` и `deploy/ssh-common.sh`; Overview Кварплаты (график/среднее/медиана) и запись сохранены | — |
 
 ---
 
@@ -247,9 +245,7 @@ KPI 2×2 → Заполнить → КБЖУ → Финансы → Дневни
 | `.cursor/rules/deploy-selectel.mdc` | Команда «деплой» |
 | `.cursor/rules/deploy-ld-kbju.mdc` | Команда «деплой лд» |
 | `.cursor/README.md` | Какой context цеплять в чат |
-| `Goal_Move_To_SQL.md` | Старый roadmap SQL (исторический) |
 | `api/README.md` | Запуск API |
-| `deploy/DEPLOY_SQL_MINIAPP_VPS.md` | Старый деплой на Amsterdam (не прод Mini App) |
 
 ---
 

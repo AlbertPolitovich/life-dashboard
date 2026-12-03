@@ -2,18 +2,12 @@
 
 from __future__ import annotations
 
-import sys
 from datetime import date
-from pathlib import Path
 
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bot"))
-sys.path.insert(0, str(ROOT / "!bot_SQL"))
-
-from routine_month_goals import routine_goal_targets  # noqa: E402
-from sport_month_goals import sport_month_goal_targets  # noqa: E402
+from routine_month_goals import routine_goal_targets
+from sport_month_goals import sport_month_goal_targets
 
 
 def ensure_month(conn: psycopg.Connection, month_key: str) -> int:

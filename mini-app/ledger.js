@@ -24,7 +24,6 @@
     overview: "Обзор",
     mortgage: "Ипотека",
     repair: "Ремонт",
-    kvartplata: "Кварплата",
     service: "Ремонт",
     consumables: "Расходники",
     tech: "Техобсл",
@@ -57,18 +56,6 @@
     furniture: "Мебель",
     appliances: "Бытовая техника",
   };
-
-  const HIDDEN_KVARTPLATA_PAYMENTS = new Set([
-    "2026-11-10|10269",
-    "2026-10-06|9661",
-    "2026-09-07|7634",
-    "2026-08-03|14580",
-    "2026-07-02|10514",
-    "2026-06-15|17078",
-    "2026-05-15|11350",
-    "2026-04-15|9439",
-    "2026-03-15|7876",
-  ]);
 
   const MORTGAGE_ALLOC_KINDS = [
     { value: "payment", label: "Платёж по ипотеке", ledgerLabel: "платеж по ипотеке" },
@@ -138,7 +125,6 @@
     detailSummaries: {},
     detailMortgageSchedule: null,
     detailTech: null,
-    detailAllocations: [],
     detailRepairAllocations: [],
     carStatsYears: [],
     carStatsYear: null,
@@ -192,10 +178,6 @@
       /* empty */
     }
     renderHomeKvartMeterReminder();
-    const asset = assetById(led.detailAssetId);
-    if (led.appScreen === "detailLedger" && asset?.kind === "apartment") {
-      renderApartmentKvartplataPanel();
-    }
   }
 
   function kvartMeterReminderActive() {
@@ -236,10 +218,6 @@
     setElHidden(els.reminderDivider, !show);
     els.remindersContainer.innerHTML = html;
     if (show) bindKvartMeterReminderIn(els.remindersContainer);
-  }
-
-  function bindKvartMeterReminder() {
-    bindKvartMeterReminderIn(els.apartmentKvartplataPanel);
   }
 
   function initCarStatsYears() {
@@ -935,24 +913,6 @@
       </div>`;
   }
 
-  function isHiddenKvartplata(a) {
-    return (
-      a?.bucket === "kvartplata" &&
-      HIDDEN_KVARTPLATA_PAYMENTS.has(`${a.txDate}|${Math.round(Number(a.amount) || 0)}`)
-    );
-  }
-
-  function kvartplataView(summary) {
-    const allocations = (led.detailAllocations || []).filter(
-      (a) => a.bucket === "kvartplata" && !isHiddenKvartplata(a)
-    );
-    return {
-      monthly: summary?.kvartplataMonthly || [],
-      stats: summary?.kvartplataStats || {},
-      allocations,
-    };
-  }
-
   function renderKvartplataBlock(monthly, stats, chartId) {
     return renderMonthlyBarBlock("Кварплата", monthly, stats, chartId);
   }
@@ -973,7 +933,8 @@
 
     const progress = apartmentProgress(summary);
     const allTime = summary.allTimeTotals || {};
-    const { monthly: kvartMonthly, stats: kvartStats } = kvartplataView(summary);
+    const kvartMonthly = summary.kvartplataMonthly || [];
+    const kvartStats = summary.kvartplataStats || {};
 
     const repairTotal = (Number(allTime.repair) || 0) + (Number(allTime.misc) || 0);
 
@@ -1111,47 +1072,6 @@
         { barColor: "#e8a030", trendColor: "#e8a030", valueKey: "amount", ...ledgerMonthChartOpts(year) }
       );
     }
-  }
-
-  function renderApartmentKvartplataPanel() {
-    if (!els.apartmentKvartplataPanel) return;
-    const asset = assetById(led.detailAssetId);
-    if (!asset || asset.kind !== "apartment") return;
-
-    const summary = led.detailSummaries.apartment;
-    const { monthly, stats, allocations } = kvartplataView(summary);
-    const year = led.detailYear;
-
-    els.apartmentKvartplataPanel.innerHTML = `
-      ${renderKvartMeterReminder("ledger-kvart-reminder")}
-      <p class="ledger-overview-year">${year}</p>
-      ${renderKvartplataBlock(monthly, stats, "ledgerKvartBars")}
-      ${
-        allocations.length
-          ? `<div class="ledger-kvart-list">
-              ${allocations
-                .map(
-                  (a) => `
-                <div class="ledger-kvart-row">
-                  <span>${esc(formatDateRu(a.txDate))}</span>
-                  <span>${esc(a.label || "Кварплата")}</span>
-                  <span>${esc(formatRub(a.amount))}</span>
-                </div>`
-                )
-                .join("")}
-            </div>`
-          : ""
-      }`;
-
-    if (window.LifeCharts?.renderFinanceMonthlyBars) {
-      window.LifeCharts.renderFinanceMonthlyBars(
-        els.apartmentKvartplataPanel.querySelector("#ledgerKvartBars"),
-        consumableMonthlyBars(monthly, year),
-        monthShort,
-        { barColor: "#1a9e96", trendColor: "#1a9e96", valueKey: "amount", ...ledgerMonthChartOpts(year) }
-      );
-    }
-    bindKvartMeterReminder();
   }
 
   function renderCarOverview(asset) {
@@ -1468,13 +1388,6 @@
         }, 2200);
       }
     }
-  }
-
-  async function refreshCarTech() {
-    const asset = assetById(led.detailAssetId);
-    if (!asset || asset.kind !== "car") return;
-    led.detailTech = await api.apiGet("/ledger/car/tech", { assetId: asset.id });
-    renderCarTechPanel();
   }
 
   function bindCarTechPanelEvents() {
@@ -1966,7 +1879,6 @@
     renderOverview();
     renderApartmentMortgagePanel();
     renderApartmentRepairPanel();
-    renderApartmentKvartplataPanel();
     renderCarConsumablesPanel();
     renderCarServicePanel();
     renderCarTechPanel();
@@ -1978,19 +1890,16 @@
   async function fetchDetailData(asset) {
     const year = led.detailYear;
     const summaries = {};
-    let allocations = [];
 
     if (asset.kind === "apartment") {
-      const [summary, allocData, schedule, repairAllocData] = await Promise.all([
+      const [summary, schedule, repairAllocData] = await Promise.all([
         api.apiGet("/ledger/apartment/summary", { assetId: asset.id, year }),
-        api.apiGet("/ledger/allocations", { assetId: asset.id, year }),
         api.apiGet("/ledger/mortgage/schedule", { assetId: asset.id }),
         api.apiGet("/ledger/allocations", { assetId: asset.id, bucket: "repair" }),
       ]);
       summaries.apartment = summary;
       led.detailRepairAllocations = repairAllocData?.allocations || [];
       led.detailMortgageSchedule = schedule?.ok ? schedule : null;
-      allocations = allocData?.allocations || [];
     } else {
       led.detailMortgageSchedule = null;
       led.carStatsCache = {};
@@ -2006,17 +1915,15 @@
       summaries.carConsumables = cons;
       summaries.loanConfig = loanCfg;
       led.detailTech = tech;
-      allocations = allocData?.allocations || [];
       led.carStatsCache[year] = {
         service: svc,
         consumables: cons,
-        allocations,
+        allocations: allocData?.allocations || [],
       };
       await fetchCarStatsYears(asset);
     }
 
     led.detailSummaries = summaries;
-    led.detailAllocations = allocations;
   }
 
   async function refreshDetail() {
@@ -2479,7 +2386,6 @@
     els.overviewMetrics = $("ledgerOverviewMetrics");
     els.apartmentMortgagePanel = $("ledgerApartmentMortgagePanel");
     els.apartmentRepairPanel = $("ledgerApartmentRepairPanel");
-    els.apartmentKvartplataPanel = $("ledgerApartmentKvartplataPanel");
     els.carServicePanel = $("ledgerCarServicePanel");
     els.carConsumablesPanel = $("ledgerCarConsumablesPanel");
     els.carTechPanel = $("ledgerCarTechPanel");

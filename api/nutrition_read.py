@@ -4,18 +4,13 @@ from __future__ import annotations
 
 import csv
 import io
-import sys
 from datetime import date, timedelta
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bot"))
-
-from kbju import SportDayKind, classify_sport_day  # noqa: E402
+from kbju import SportDayKind, classify_sport_day
 from nutrition_common import (  # noqa: E402
     HIDDEN_FOOD_USER_ID,
     LOG_ITEM_JOINS,

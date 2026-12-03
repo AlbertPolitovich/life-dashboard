@@ -589,25 +589,6 @@ def food_share_history(
     return out
 
 
-def food_pct_history(
-    conn: psycopg.Connection,
-    year: int,
-    through_month: int,
-    categories: list[dict[str, Any]],
-    limit: int = 5,
-) -> list[dict[str, Any]]:
-    """Backward-compatible history for old clients: with cafe included."""
-    rows = food_share_history(conn, year, through_month, categories, limit=limit)
-    return [
-        {
-            "month": r["month"],
-            "pct": r["pctWithCafe"],
-            "status": r["statusWithCafe"],
-        }
-        for r in rows
-    ]
-
-
 def avg_median_income(monthly: list[dict[str, Any]]) -> tuple[float, float, int]:
     positive = [x["amount"] for x in monthly if x["amount"] > 0]
     if not positive:

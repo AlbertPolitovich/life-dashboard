@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import calendar
 
-import _bootstrap  # noqa: F401
-
 from spheres import SPHERES
 
 # Порядок значений = SPHERES (B..I): семья, спорт/здоровье, экономика, …

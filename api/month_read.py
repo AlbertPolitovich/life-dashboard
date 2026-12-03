@@ -4,19 +4,14 @@ from __future__ import annotations
 
 import calendar
 import re
-import sys
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bot"))
-
-from spheres import SPHERES  # noqa: E402
-from sport_fields import SPORT_FIELD_BY_COL  # noqa: E402
+from spheres import SPHERES
+from sport_fields import SPORT_FIELD_BY_COL
 
 from dashboard_constants import (  # noqa: E402
     DEFAULT_ITOG_MINUTES,
