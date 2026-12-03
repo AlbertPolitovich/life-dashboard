@@ -400,6 +400,10 @@
     return `${sign}${Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ₽`;
   }
 
+  const mortgageRub = new Intl.NumberFormat("ru-RU", {
+    style: "currency", currency: "RUB", minimumFractionDigits: 2, maximumFractionDigits: 2,
+  });
+
   function formatKm(n) {
     const v = Math.round(Number(n) || 0);
     return `${v.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} км`;
@@ -824,14 +828,15 @@
     const surplus = Number(progress?.surplusOnAccount) || 0;
     const scheduleDelta = Number(progress?.scheduleDelta) || 0;
     const earlyTotal = Number(progress?.earlyPrincipalTotal) || 0;
+    const bankBalance = progress?.outstandingBalance != null;
     const parts = [];
     if (earlyTotal > 0) {
       parts.push(`Досрочно в срок · ${formatRub(earlyTotal)}`);
     }
-    if (surplus > 0) {
+    if (!bankBalance && surplus > 0) {
       parts.push(`На счёте ипотеки · ${formatRub(surplus)} (свыше 20% от платежа)`);
     }
-    if (scheduleDelta > 0.5) {
+    if (!bankBalance && scheduleDelta > 0.5) {
       parts.push(`Ниже графика на ${formatRub(scheduleDelta)} (ранние платежи)`);
     }
     if (!parts.length) return "";
@@ -843,9 +848,14 @@
       return `<p class="ledger-fallback">График ипотеки не загружен</p>`;
     }
     const pct = Math.min(100, Math.max(0, Number(progress.progressPct) || 0));
+    const bankBalance = progress.outstandingBalance != null;
+    const money = bankBalance ? (value) => mortgageRub.format(value) : formatRub;
+    const balanceDate = progress.balanceAsOf
+      ? `На ${formatDateRu(progress.balanceAsOf)}${progress.principalEstimated ? " · погашение тела — оценка" : ""}`
+      : "";
     const next = progress.nextPayment;
     const nextLine = next
-      ? `След. платёж · ${esc(formatDateRu(next.dueDate))} · ${esc(formatRub(next.paymentTotal))}`
+      ? `След. платёж · ${esc(formatDateRu(next.dueDate))} · ${esc(money(next.paymentTotal))}`
       : "График погашен";
     const endLine = progress.scheduleEndDate
       ? `До конца · ${esc(formatDateRu(progress.scheduleEndDate))}${progress.remainingPayments ? ` · ${progress.remainingPayments} пл.` : ""}`
@@ -854,21 +864,22 @@
       <div class="ledger-mortgage-hero${compact ? " ledger-mortgage-hero--compact" : ""}">
         <div class="ledger-mortgage-progress__head">
           <span class="ledger-mortgage-progress__title">Погашение долга</span>
-          <span class="ledger-mortgage-progress__pct">${pct.toFixed(1)}%</span>
+          <span class="ledger-mortgage-progress__pct">${bankBalance ? pct.toFixed(2).replace(".", ",") : pct.toFixed(1)}%</span>
         </div>
         <div class="ledger-mortgage-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
           <div class="ledger-mortgage-progress__fill" style="width:${pct}%"></div>
         </div>
         <div class="ledger-mortgage-progress__stats">
           <div class="ledger-mortgage-stat">
-            <span class="ledger-mortgage-stat__label">Остаток</span>
-            <span class="ledger-mortgage-stat__val">${esc(formatRub(progress.principalRemaining))}</span>
+            <span class="ledger-mortgage-stat__label">${bankBalance ? "Остаток с процентами" : "Остаток"}</span>
+            <span class="ledger-mortgage-stat__val">${esc(money(progress.outstandingBalance ?? progress.principalRemaining))}</span>
           </div>
           <div class="ledger-mortgage-stat">
-            <span class="ledger-mortgage-stat__label">Погашено</span>
-            <span class="ledger-mortgage-stat__val">${esc(formatRub(progress.principalPaid))}</span>
+            <span class="ledger-mortgage-stat__label">${bankBalance ? "Погашено тела" : "Погашено"}</span>
+            <span class="ledger-mortgage-stat__val">${esc(money(progress.principalPaid))}</span>
           </div>
         </div>
+        ${balanceDate ? `<p class="ledger-mortgage-progress__end">${esc(balanceDate)}</p>` : ""}
         <p class="ledger-mortgage-progress__next">${nextLine}</p>
         ${endLine ? `<p class="ledger-mortgage-progress__end">${endLine}</p>` : ""}
         ${renderMortgageSurplusMeta(progress)}

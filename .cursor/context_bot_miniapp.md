@@ -39,13 +39,20 @@ cd api && ./run.sh          # нужен ../bot/.venv
 
 **Бренд в UI (хедер / title / login / PWA):** **tim710** (не «Life Dashboard»). Репо/GitHub URL без изменений.
 
-**Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**  
-`styles.css?v=20261125-kbju-colors` · `app.js?v=20261125-kbju-colors` · `charts.js?v=20261125-kbju-colors` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20260821-export-name`  
-`ledger.js?v=20261012-tax-years-only` · `diary.js?v=20260817-diary-month-gap`
+**Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
+
+`styles.css?v=20261202-fill-tiles` · `app.js?v=20261202-fill-tiles` · `charts.js?v=20261202-fill-tiles` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20260821-export-name` ·
+`ledger.js?v=20261203-mortgage-balance` · `diary.js?v=20260817-diary-month-gap`
 
 **Эталон UI финансов:** то, что на проде / в `mini-app/finance.js` (+ `charts.js`). Отдельного canvas-мокапа **нет** (был набросок дизайна, файла нет) — не искать `finance-mockup.canvas.tsx`.
 
 ---
+
+## Ledger · Сапроново · декабрь 2026
+
+- В «Обзоре» и «Ипотеке» остаток с процентами показан до копейки. Полоска показывает долю погашенного тела, поэтому начисление процентов её не меняет.
+- Снимок банка не сбрасывается после новых платежей. Пополнение 12–14-го учитывается при списании 15-го, сверх платежа не считается досрочкой без подтверждения. Подробности — `context_bot_ledger.md`.
+- Не заменять расчёт старой моделью из графика и не перезапускать ипотечный сид: он перезапишет банковский снимок. Вкладка без графика и списка фактических платежей.
 
 ## Сделано недавно (нояб. 2026, не откатывать)
 
