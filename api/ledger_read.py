@@ -22,6 +22,7 @@ from ledger_common import (
     month_key_from_date,
     monthly_totals,
     mortgage_config_to_api,
+    normalize_mortgage_kind,
     normalize_service_purpose,
     normalize_service_unit,
     num,
@@ -200,18 +201,42 @@ def _mortgage_label_lower(label: Any) -> str:
     return str(label or "").strip().lower().replace("ё", "е")
 
 
-def is_mortgage_ancillary(label: Any) -> bool:
+def classify_mortgage_allocation(
+    label: Any,
+    amount: float = 0.0,
+    sub_bucket: Any = None,
+) -> str | None:
+    kind = normalize_mortgage_kind(sub_bucket)
+    if kind:
+        return kind
+    text = _mortgage_label_lower(label)
+    if "взнос" in text:
+        return "down_payment"
+    if "бронь" in text:
+        return "booking"
+    if "домклик" in text:
+        return "domclick"
+    if "страх" in text:
+        return "insurance"
+    if "платеж" in text or "ипотек" in text:
+        return "payment"
+    if 60_000 <= amount <= 70_000:
+        return "payment"
+    return None
+
+
+def is_mortgage_ancillary(label: Any, sub_bucket: Any = None) -> bool:
+    kind = normalize_mortgage_kind(sub_bucket)
+    if kind == "payment":
+        return False
+    if kind in ("down_payment", "booking", "domclick", "insurance"):
+        return True
     text = _mortgage_label_lower(label)
     return any(key in text for key in MORTGAGE_ANCILLARY_KEYWORDS)
 
 
-def is_mortgage_monthly_payment(label: Any, amount: float) -> bool:
-    if is_mortgage_ancillary(label):
-        return False
-    text = _mortgage_label_lower(label)
-    if "платеж" in text or "ипотек" in text:
-        return True
-    return 60_000 <= amount <= 70_000
+def is_mortgage_monthly_payment(label: Any, amount: float, sub_bucket: Any = None) -> bool:
+    return classify_mortgage_allocation(label, amount, sub_bucket) == "payment"
 
 
 def bucket_all_time_totals(conn: psycopg.Connection, asset_id: int) -> dict[str, float]:
@@ -486,7 +511,7 @@ def compute_mortgage_principal_state(
 def _mortgage_allocations(conn: psycopg.Connection, asset_id: int) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
-        SELECT tx_date, amount, label
+        SELECT tx_date, amount, label, sub_bucket
         FROM ledger_allocations
         WHERE asset_id = %s AND bucket = 'mortgage'
         ORDER BY tx_date, id
@@ -531,15 +556,19 @@ def build_mortgage_progress(
     for row in allocs:
         amount = num(row["amount"])
         label = row.get("label")
+        sub_bucket = row.get("sub_bucket")
+        kind = classify_mortgage_allocation(label, amount, sub_bucket)
         item = {
             "txDate": row["tx_date"].isoformat(),
             "amount": round_money(amount),
             "label": label,
+            "subBucket": sub_bucket,
+            "kind": kind,
         }
-        if is_mortgage_ancillary(label):
+        if is_mortgage_ancillary(label, sub_bucket):
             ancillary_items.append(item)
             continue
-        if is_mortgage_monthly_payment(label, amount):
+        if is_mortgage_monthly_payment(label, amount, sub_bucket):
             monthly_payments.append(item)
 
     principal_state = compute_mortgage_principal_state(
@@ -585,14 +614,16 @@ def build_mortgage_progress(
     }
     for item in ancillary_items:
         amount = num(item["amount"])
-        label = _mortgage_label_lower(item.get("label"))
-        if "взнос" in label:
+        kind = item.get("kind") or classify_mortgage_allocation(
+            item.get("label"), amount, item.get("subBucket")
+        )
+        if kind == "down_payment":
             ancillary_breakdown["downPayment"] = round_money(ancillary_breakdown["downPayment"] + amount)
-        elif "бронь" in label:
+        elif kind == "booking":
             ancillary_breakdown["booking"] = round_money(ancillary_breakdown["booking"] + amount)
-        elif "домклик" in label:
+        elif kind == "domclick":
             ancillary_breakdown["domclick"] = round_money(ancillary_breakdown["domclick"] + amount)
-        elif "страх" in label:
+        elif kind == "insurance":
             ancillary_breakdown["insurance"] = round_money(ancillary_breakdown["insurance"] + amount)
             year = int(item["txDate"][:4])
             insurance_by_year[year] = round_money(insurance_by_year.get(year, 0) + amount)
@@ -635,7 +666,11 @@ def build_mortgage_schedule(
 
     schedule = load_mortgage_schedule_rows(conn, asset_id)
     allocs = _mortgage_allocations(conn, asset_id)
-    payments = [row for row in allocs if is_mortgage_monthly_payment(row.get("label"), num(row["amount"]))]
+    payments = [
+        row
+        for row in allocs
+        if is_mortgage_monthly_payment(row.get("label"), num(row["amount"]), row.get("sub_bucket"))
+    ]
     if asset["slug"] == "sapronovo":
         paid_nos = bank_paid_payment_nos(
             schedule,

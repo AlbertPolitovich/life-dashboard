@@ -4425,9 +4425,110 @@ button.kpi-card:active {
   font-size: 13px;
 }
 
+.wheel-picker {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  height: 220px;
+  margin: 0 -4px;
+  overflow: hidden;
+}
+
+.wheel-picker__frame {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 10px;
+  background: rgba(54, 133, 191, 0.1);
+  border: 1px solid rgba(54, 133, 191, 0.2);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.wheel-picker::before,
+.wheel-picker::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 80px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.wheel-picker::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+}
+
+.wheel-picker::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--bg), transparent);
+}
+
+.wheel-col {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  z-index: 0;
+}
+
+.wheel-col::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  scroll-snap-align: center;
+  font-size: 18px;
+  color: var(--hint);
+}
+
+.wheel-item.is-selected {
+  font-weight: 600;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.wheel-spacer {
+  height: 90px;
+  flex-shrink: 0;
+}
+
 .wheel-picker--compact {
   height: 168px;
   margin-bottom: 8px;
+}
+
+.wheel-picker--compact::before,
+.wheel-picker--compact::after {
+  height: 56px;
+}
+
+.finance-sheet__panel .wheel-picker::before {
+  background: linear-gradient(to bottom, var(--card), transparent);
+}
+
+.finance-sheet__panel .wheel-picker::after {
+  background: linear-gradient(to top, var(--card), transparent);
+}
+
+.finance-reminder-form .wheel-picker::before {
+  background: linear-gradient(to bottom, var(--secondary), transparent);
+}
+
+.finance-reminder-form .wheel-picker::after {
+  background: linear-gradient(to top, var(--secondary), transparent);
 }
 
 .wheel-picker--compact .wheel-spacer {

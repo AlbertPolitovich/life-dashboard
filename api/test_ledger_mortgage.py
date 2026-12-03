@@ -3,8 +3,17 @@
 import unittest
 from datetime import date
 
+from unittest.mock import patch
+
 from ledger_mortgage import SAPRONOVO_RATE_PCT, bank_paid_payment_nos
-from ledger_read import compute_mortgage_principal_state, is_mortgage_monthly_payment
+from ledger_read import (
+    build_mortgage_progress,
+    classify_mortgage_allocation,
+    compute_mortgage_principal_state,
+    is_mortgage_ancillary,
+    is_mortgage_monthly_payment,
+)
+from ledger_write import _parse_item
 
 
 def payment(day, amount=1040):
@@ -146,3 +155,110 @@ class MortgageBalanceTests(unittest.TestCase):
     def test_payment_label_with_yo_and_ancillary_costs(self):
         self.assertTrue(is_mortgage_monthly_payment("Платёж", 500))
         self.assertFalse(is_mortgage_monthly_payment("Страховка", 64000))
+
+    def test_mortgage_sub_bucket_classifies_insurance_without_keyword_in_label(self):
+        self.assertEqual(classify_mortgage_allocation(None, 24000, "insurance"), "insurance")
+        self.assertEqual(classify_mortgage_allocation("СОГАЗ полис", 65000, "insurance"), "insurance")
+        self.assertTrue(is_mortgage_ancillary(None, "insurance"))
+        self.assertFalse(is_mortgage_monthly_payment("СОГАЗ полис", 65000, "insurance"))
+        self.assertTrue(is_mortgage_monthly_payment("Перевод", 5000, "payment"))
+        self.assertFalse(is_mortgage_ancillary("Страховка в комменте", "payment"))
+
+    def test_parse_item_persists_mortgage_kind_into_sub_bucket_and_default_label(self):
+        asset = {"id": 1, "kind": "apartment", "slug": "sapronovo", "name": "Сапроново", "is_active": True}
+        with patch("ledger_write.get_asset", return_value=asset):
+            parsed, err = _parse_item(
+                None,
+                {
+                    "assetId": 1,
+                    "bucket": "mortgage",
+                    "amount": 18500,
+                    "txDate": "2026-12-01",
+                    "mortgageKind": "insurance",
+                },
+            )
+            self.assertIsNone(err)
+            self.assertEqual(parsed["sub_bucket"], "insurance")
+            self.assertEqual(parsed["label"], "страховка")
+
+            parsed_custom, err_custom = _parse_item(
+                None,
+                {
+                    "assetId": 1,
+                    "bucket": "mortgage",
+                    "amount": 18500,
+                    "txDate": "2026-12-01",
+                    "mortgageKind": "insurance",
+                    "label": "СОГАЗ",
+                },
+            )
+            self.assertIsNone(err_custom)
+            self.assertEqual(parsed_custom["sub_bucket"], "insurance")
+            self.assertEqual(parsed_custom["label"], "СОГАЗ")
+
+            _, err_bad = _parse_item(
+                None,
+                {
+                    "assetId": 1,
+                    "bucket": "mortgage",
+                    "amount": 18500,
+                    "txDate": "2026-12-01",
+                    "mortgageKind": "unknown_kind",
+                },
+            )
+            self.assertIsNotNone(err_bad)
+
+    def test_build_mortgage_progress_counts_insurance_by_year_from_sub_bucket_and_legacy_label(self):
+        asset = {
+            "id": 1,
+            "kind": "apartment",
+            "slug": "sapronovo",
+            "name": "Сапроново",
+            "is_active": True,
+            "sort_order": 1,
+            "purchase_odometer_km": None,
+            "purchase_date": None,
+            "current_odometer_km": None,
+        }
+        cfg = {
+            "asset_id": 1,
+            "principal_initial": 100000,
+            "down_payment": 20000,
+            "annual_rate_pct": 6.0,
+            "loan_start_date": date(2025, 1, 15),
+            "extra_payments_json": [],
+            "principal_remaining_override": None,
+            "principal_remaining_as_of": None,
+            "monthly_payment": 1000,
+            "updated_at": None,
+        }
+        allocs = [
+            {"tx_date": date(2025, 5, 10), "amount": 20000, "label": "страховка", "sub_bucket": None},
+            {"tx_date": date(2026, 5, 12), "amount": 18500, "label": None, "sub_bucket": "insurance"},
+            {"tx_date": date(2026, 6, 1), "amount": 4500, "label": "СОГАЗ жизнь", "sub_bucket": "insurance"},
+        ]
+
+        class _FakeResult:
+            def fetchone(self):
+                return cfg
+
+        class _FakeConn:
+            def execute(self, *_args, **_kwargs):
+                return _FakeResult()
+
+        with (
+            patch("ledger_read.get_asset", return_value=asset),
+            patch("ledger_read.load_mortgage_schedule_rows", return_value=self.schedule),
+            patch("ledger_read._mortgage_allocations", return_value=allocs),
+        ):
+            progress = build_mortgage_progress(_FakeConn(), 1, as_of=date(2026, 12, 3))
+
+        self.assertTrue(progress["ok"])
+        self.assertEqual(progress["ancillaryBreakdown"]["insurance"], 43000.0)
+        self.assertEqual(
+            progress["insuranceByYear"],
+            [
+                {"year": 2025, "total": 20000.0},
+                {"year": 2026, "total": 23000.0},
+            ],
+        )

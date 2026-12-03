@@ -30,6 +30,26 @@ MORTGAGE_ALLOC_KIND_LABELS: dict[str, str] = {
     "domclick": "домклик",
 }
 
+_MORTGAGE_KIND_ALIASES: dict[str, str] = {
+    "платеж": "payment",
+    "платеж по ипотеке": "payment",
+    "ипотека": "payment",
+    "страховка": "insurance",
+    "первоначальный взнос": "down_payment",
+    "взнос": "down_payment",
+    "бронь": "booking",
+    "домклик": "domclick",
+}
+
+
+def normalize_mortgage_kind(raw: Any) -> str | None:
+    key = str(raw or "").strip().lower().replace("ё", "е")
+    if not key:
+        return None
+    if key in MORTGAGE_ALLOC_KIND_LABELS:
+        return key
+    return _MORTGAGE_KIND_ALIASES.get(key)
+
 
 def suggest_mortgage_allocation_kind(
     *,
