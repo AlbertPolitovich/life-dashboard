@@ -6101,6 +6101,10 @@ function setScreen(screen, opts = {}) {
   updateCtaForScreen();
   syncTelegramBackButton();
 
+  if (screen !== prevScreen && !opts.preserveScroll && window.scrollY > 0) {
+    window.scrollTo(0, 0);
+  }
+
   if (screen === "home" && homeFresh) {
     state.monthKey = currentMonthKey();
     void refreshHomeScreen({ fresh: true });
@@ -6498,20 +6502,13 @@ const SWIPE_MIN_DX = 20;
 let pageScrollGestureLock = null;
 
 function onPageScrollLockTouchMove(ev) {
-  if (pageScrollGestureLock) ev.preventDefault();
+  if (pageScrollGestureLock && ev.cancelable) ev.preventDefault();
 }
 
 function lockPageScrollForGesture() {
   if (pageScrollGestureLock) return;
-  const y = window.scrollY || document.documentElement.scrollTop || 0;
-  pageScrollGestureLock = { y };
-  document.body.dataset.pageScrollLockY = String(y);
+  pageScrollGestureLock = true;
   document.body.classList.add("is-page-scroll-locked");
-  document.body.style.position = "fixed";
-  document.body.style.top = `-${y}px`;
-  document.body.style.left = "0";
-  document.body.style.right = "0";
-  document.body.style.width = "100%";
   document.addEventListener("touchmove", onPageScrollLockTouchMove, {
     passive: false,
     capture: true,
@@ -6522,19 +6519,9 @@ function unlockPageScrollForGesture() {
   if (!pageScrollGestureLock && !document.body.classList.contains("is-page-scroll-locked")) {
     return;
   }
-  const y = Number(
-    pageScrollGestureLock?.y ?? document.body.dataset.pageScrollLockY ?? 0
-  );
   document.body.classList.remove("is-page-scroll-locked");
-  document.body.style.position = "";
-  document.body.style.top = "";
-  document.body.style.left = "";
-  document.body.style.right = "";
-  document.body.style.width = "";
-  delete document.body.dataset.pageScrollLockY;
   document.removeEventListener("touchmove", onPageScrollLockTouchMove, true);
   pageScrollGestureLock = null;
-  window.scrollTo(0, y);
 }
 
 window.LifePageScrollLock = {
@@ -6551,12 +6538,21 @@ function bindKpiSwipe() {
   let tracking = false;
   let locked = false;
   let swipeKind = null;
+  let pointerId = null;
+
+  const detachDocListeners = () => {
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerup", onPointerUp);
+    document.removeEventListener("pointercancel", resetTracking);
+  };
 
   const resetTracking = () => {
     if (locked) unlockPageScrollForGesture();
+    detachDocListeners();
     tracking = false;
     locked = false;
     swipeKind = null;
+    pointerId = null;
   };
 
   const trySwipe = (clientX, clientY) => {
@@ -6571,6 +6567,27 @@ function bindKpiSwipe() {
     else if (kind === "routine") cycleKpiRoutinePeriod(dir);
   };
 
+  const onPointerMove = (ev) => {
+    if (!tracking || !swipeKind || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!locked) {
+      if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+        resetTracking();
+        return;
+      }
+      if (Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        lockPageScrollForGesture();
+        locked = true;
+      }
+    }
+    if (locked && ev.cancelable) ev.preventDefault();
+  };
+
+  const onPointerUp = (ev) => {
+    if (tracking && ev.pointerId === pointerId) trySwipe(ev.clientX, ev.clientY);
+  };
+
   els.kpiGrid.addEventListener("pointerdown", (ev) => {
     if (ev.target.closest("[data-sport-metric-swipe]")) swipeKind = "sport";
     else if (ev.target.closest("[data-routine-period-swipe]")) swipeKind = "routine";
@@ -6578,36 +6595,13 @@ function bindKpiSwipe() {
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
     tracking = true;
     locked = false;
+    pointerId = ev.pointerId;
     startX = ev.clientX;
     startY = ev.clientY;
+    document.addEventListener("pointermove", onPointerMove, { passive: false });
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", resetTracking);
   });
-
-  document.addEventListener(
-    "pointermove",
-    (ev) => {
-      if (!tracking || !swipeKind) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!locked) {
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-          resetTracking();
-          return;
-        }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-          lockPageScrollForGesture();
-          locked = true;
-        }
-      }
-      if (locked) ev.preventDefault();
-    },
-    { passive: false }
-  );
-
-  document.addEventListener("pointerup", (ev) => {
-    trySwipe(ev.clientX, ev.clientY);
-  });
-
-  document.addEventListener("pointercancel", resetTracking);
 }
 
 function bindDetailStripSwipe() {
@@ -6619,12 +6613,21 @@ function bindDetailStripSwipe() {
   let tracking = false;
   let locked = false;
   let activeStrip = null;
+  let pointerId = null;
+
+  const detachDocListeners = () => {
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerup", onPointerUp);
+    document.removeEventListener("pointercancel", resetTracking);
+  };
 
   const resetTracking = () => {
     if (locked) unlockPageScrollForGesture();
+    detachDocListeners();
     tracking = false;
     locked = false;
     activeStrip = null;
+    pointerId = null;
   };
 
   const trySwipe = async (clientX, clientY) => {
@@ -6658,6 +6661,27 @@ function bindDetailStripSwipe() {
     }
   };
 
+  const onPointerMove = (ev) => {
+    if (!tracking || !activeStrip || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!locked) {
+      if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+        resetTracking();
+        return;
+      }
+      if (Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        lockPageScrollForGesture();
+        locked = true;
+      }
+    }
+    if (locked && ev.cancelable) ev.preventDefault();
+  };
+
+  const onPointerUp = (ev) => {
+    if (tracking && ev.pointerId === pointerId) trySwipe(ev.clientX, ev.clientY);
+  };
+
   const onPointerDown = (ev) => {
     const strip = ev.currentTarget;
     if (!strip.classList.contains("progress-strip--swipe")) return;
@@ -6670,40 +6694,18 @@ function bindDetailStripSwipe() {
     tracking = true;
     locked = false;
     activeStrip = strip;
+    pointerId = ev.pointerId;
     startX = ev.clientX;
     startY = ev.clientY;
+    document.addEventListener("pointermove", onPointerMove, { passive: false });
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", resetTracking);
   };
 
   els.sportStrip?.addEventListener("pointerdown", onPointerDown);
   els.productivityStrip?.addEventListener("pointerdown", onPointerDown);
   // nutrition day-nav: tap hit zones only (no horizontal swipe — conflicts with meal DnD / TG)
   els.fillHistoryDayStrip?.addEventListener("pointerdown", onPointerDown);
-
-  document.addEventListener(
-    "pointermove",
-    (ev) => {
-      if (!tracking || !activeStrip) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!locked) {
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-          resetTracking();
-          return;
-        }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-          lockPageScrollForGesture();
-          locked = true;
-        }
-      }
-      if (locked) ev.preventDefault();
-    },
-    { passive: false }
-  );
-
-  document.addEventListener("pointerup", (ev) => {
-    if (tracking) trySwipe(ev.clientX, ev.clientY);
-  });
-  document.addEventListener("pointercancel", resetTracking);
 }
 
 function bindNutritionDayNav() {
@@ -6765,13 +6767,52 @@ function bindEdgeBackSwipe() {
   let locked = false;
   let pointerId = null;
 
+  const detachDocListeners = () => {
+    document.removeEventListener("pointermove", onPointerMove, true);
+    document.removeEventListener("pointerup", onPointerUp, true);
+    document.removeEventListener("pointercancel", resetEdgeBack, true);
+  };
+
   const resetEdgeBack = () => {
     if (locked) unlockPageScrollForGesture();
+    detachDocListeners();
     tracking = false;
     committed = false;
     locked = false;
     pointerId = null;
     document.body.classList.remove("edge-back-active");
+  };
+
+  const onPointerMove = (ev) => {
+    if (!tracking || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!committed) {
+      if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+        resetEdgeBack();
+        return;
+      }
+      if (dx >= EDGE_BACK_COMMIT_DX && dx > Math.abs(dy) * 1.5) {
+        committed = true;
+        locked = true;
+        document.body.classList.add("edge-back-active");
+        lockPageScrollForGesture();
+      }
+      return;
+    }
+    if (dx > 0 && ev.cancelable) ev.preventDefault();
+  };
+
+  const onPointerUp = (ev) => {
+    if (!tracking || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    const wasCommitted = committed;
+    resetEdgeBack();
+    if (!wasCommitted) return;
+    if (dx < EDGE_BACK_MIN_DX || dx <= Math.abs(dy)) return;
+    tg?.HapticFeedback?.impactOccurred?.("light");
+    navigateBack();
   };
 
   document.addEventListener(
@@ -6787,51 +6828,15 @@ function bindEdgeBackSwipe() {
       pointerId = ev.pointerId;
       startX = ev.clientX;
       startY = ev.clientY;
+      document.addEventListener("pointermove", onPointerMove, {
+        capture: true,
+        passive: false,
+      });
+      document.addEventListener("pointerup", onPointerUp, { capture: true });
+      document.addEventListener("pointercancel", resetEdgeBack, { capture: true });
     },
-    { capture: true }
+    { capture: true, passive: true }
   );
-
-  document.addEventListener(
-    "pointermove",
-    (ev) => {
-      if (!tracking || ev.pointerId !== pointerId) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!committed) {
-        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) {
-          resetEdgeBack();
-          return;
-        }
-        if (dx >= EDGE_BACK_COMMIT_DX && dx > Math.abs(dy)) {
-          committed = true;
-          locked = true;
-          document.body.classList.add("edge-back-active");
-          lockPageScrollForGesture();
-        }
-        return;
-      }
-      if (dx > 0) ev.preventDefault();
-    },
-    { capture: true, passive: false }
-  );
-
-  document.addEventListener(
-    "pointerup",
-    (ev) => {
-      if (!tracking || ev.pointerId !== pointerId) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      const wasCommitted = committed;
-      resetEdgeBack();
-      if (!wasCommitted) return;
-      if (dx < EDGE_BACK_MIN_DX || dx <= Math.abs(dy)) return;
-      tg?.HapticFeedback?.impactOccurred?.("light");
-      navigateBack();
-    },
-    { capture: true }
-  );
-
-  document.addEventListener("pointercancel", resetEdgeBack, { capture: true });
 }
 
 async function cycleProductivityWeek(dir) {

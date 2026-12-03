@@ -320,12 +320,21 @@
     let tracking = false;
     let locked = false;
     let activeBlock = null;
+    let pointerId = null;
+
+    const detachDocListeners = () => {
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerup", onPointerUp);
+      document.removeEventListener("pointercancel", resetTracking);
+    };
 
     const resetTracking = () => {
       if (locked) window.LifePageScrollLock?.unlock?.();
+      detachDocListeners();
       tracking = false;
       locked = false;
       activeBlock = null;
+      pointerId = null;
     };
 
     const trySwipe = (clientX, clientY) => {
@@ -338,6 +347,27 @@
       cycleCarStatsYear(dir).catch(() => {});
     };
 
+    const onPointerMove = (ev) => {
+      if (!tracking || !activeBlock || ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!locked) {
+        if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+          resetTracking();
+          return;
+        }
+        if (Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          window.LifePageScrollLock?.lock?.();
+          locked = true;
+        }
+      }
+      if (locked && ev.cancelable) ev.preventDefault();
+    };
+
+    const onPointerUp = (ev) => {
+      if (tracking && ev.pointerId === pointerId) trySwipe(ev.clientX, ev.clientY);
+    };
+
     els.flow.addEventListener("pointerdown", (ev) => {
       const block = ev.target.closest("[data-ledger-year-swipe]");
       if (!block || !els.flow.contains(block)) return;
@@ -345,35 +375,13 @@
       tracking = true;
       locked = false;
       activeBlock = block;
+      pointerId = ev.pointerId;
       startX = ev.clientX;
       startY = ev.clientY;
+      document.addEventListener("pointermove", onPointerMove, { passive: false });
+      document.addEventListener("pointerup", onPointerUp);
+      document.addEventListener("pointercancel", resetTracking);
     });
-
-    document.addEventListener(
-      "pointermove",
-      (ev) => {
-        if (!tracking || !activeBlock) return;
-        const dx = ev.clientX - startX;
-        const dy = ev.clientY - startY;
-        if (!locked) {
-          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-            resetTracking();
-            return;
-          }
-          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-            window.LifePageScrollLock?.lock?.();
-            locked = true;
-          }
-        }
-        if (locked) ev.preventDefault();
-      },
-      { passive: false }
-    );
-
-    document.addEventListener("pointerup", (ev) => {
-      if (tracking) trySwipe(ev.clientX, ev.clientY);
-    });
-    document.addEventListener("pointercancel", resetTracking);
   }
 
   function readBalanceMode() {
@@ -663,72 +671,83 @@
     });
   }
 
+  let cachedHeaderEl = null;
+  let cachedLedgerChromeEl = null;
+  let cleanupLedgerScrollLock = null;
+
   function getLedgerScrollOffset() {
-    const header = document.getElementById("appHeader");
-    const chrome = document.querySelector(".ledger-detail-chrome");
-    return (header?.offsetHeight || 46) + (chrome?.offsetHeight || 100) + 6;
+    if (!cachedHeaderEl) cachedHeaderEl = document.getElementById("appHeader");
+    if (!cachedLedgerChromeEl) cachedLedgerChromeEl = document.querySelector(".ledger-detail-chrome");
+    return (cachedHeaderEl?.offsetHeight || 46) + (cachedLedgerChromeEl?.offsetHeight || 100) + 6;
   }
 
   function setLedgerTabUI(tab) {
     led.detailTab = tab;
-    document.querySelectorAll("[data-ledger-tab]").forEach((btn) => {
+    const scope = els.tabs || document;
+    scope.querySelectorAll("[data-ledger-tab]").forEach((btn) => {
       const on = btn.dataset.ledgerTab === tab;
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-selected", on ? "true" : "false");
     });
-    document.querySelectorAll("#flowDetailLedger [data-ledger-panel]").forEach((panel) => {
-      const on = panel.dataset.ledgerPanel === tab;
-      panel.classList.toggle("is-active", on);
-    });
   }
 
   function releaseLedgerScrollLock() {
+    if (cleanupLedgerScrollLock) {
+      cleanupLedgerScrollLock();
+      cleanupLedgerScrollLock = null;
+    }
+    clearTimeout(ledgerScrollUnlockTimer);
     led.ledgerScrollLock = false;
   }
 
   function scrollToLedgerSection(tab) {
-    const panel = document.querySelector(`#flowDetailLedger [data-ledger-panel="${tab}"]`);
+    const panel = els.flow?.querySelector(`[data-ledger-panel="${tab}"]`);
     if (!panel || panel.hidden) return;
-    const top = panel.getBoundingClientRect().top + window.scrollY - getLedgerScrollOffset();
-    led.ledgerScrollLock = true;
+    releaseLedgerScrollLock();
+    const rawTop = panel.getBoundingClientRect().top + window.scrollY - getLedgerScrollOffset();
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const targetTop = Math.min(Math.max(0, rawTop), maxScroll);
     led.detailTab = tab;
     setLedgerTabUI(tab);
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-    clearTimeout(ledgerScrollUnlockTimer);
-    const unlock = () => {
-      clearTimeout(ledgerScrollUnlockTimer);
-      releaseLedgerScrollLock();
-    };
-    if ("onscrollend" in window) {
-      const onEnd = () => {
-        window.removeEventListener("scrollend", onEnd);
-        unlock();
-      };
-      window.addEventListener("scrollend", onEnd, { once: true });
-      ledgerScrollUnlockTimer = setTimeout(() => {
-        window.removeEventListener("scrollend", onEnd);
-        unlock();
-      }, 1500);
-    } else {
-      ledgerScrollUnlockTimer = setTimeout(unlock, 1000);
+    if (Math.abs(targetTop - window.scrollY) < 2) {
+      return;
     }
+    led.ledgerScrollLock = true;
+    window.scrollTo({ top: targetTop, behavior: "smooth" });
+    const onUserScroll = () => releaseLedgerScrollLock();
+    const onEnd = () => releaseLedgerScrollLock();
+    window.addEventListener("touchstart", onUserScroll, { passive: true, once: true });
+    window.addEventListener("wheel", onUserScroll, { passive: true, once: true });
+    if ("onscrollend" in window) {
+      window.addEventListener("scrollend", onEnd, { once: true });
+    }
+    cleanupLedgerScrollLock = () => {
+      window.removeEventListener("touchstart", onUserScroll);
+      window.removeEventListener("wheel", onUserScroll);
+      if ("onscrollend" in window) window.removeEventListener("scrollend", onEnd);
+    };
+    ledgerScrollUnlockTimer = setTimeout(
+      () => releaseLedgerScrollLock(),
+      "onscrollend" in window ? 1500 : 1000
+    );
   }
 
   function updateLedgerTabFromScroll() {
     if (led.ledgerScrollLock || led.pendingDetailTab || led.appScreen !== "detailLedger") return;
     const asset = assetById(led.detailAssetId);
     const allowed = tabsForAsset(asset);
-    const panels = [...document.querySelectorAll("#flowDetailLedger [data-ledger-panel]")].filter(
+    const panels = [...(els.flow?.querySelectorAll("[data-ledger-panel]") || [])].filter(
       (panel) => allowed.includes(panel.dataset.ledgerPanel || "") && !panel.hidden
     );
     if (!panels.length) return;
     const offset = getLedgerScrollOffset();
-    const probe = window.scrollY + offset + 40;
+    const probe = offset + 40;
     let active = panels[0].dataset.ledgerPanel || "overview";
-    panels.forEach((panel) => {
-      const panelTop = panel.getBoundingClientRect().top + window.scrollY;
-      if (panelTop <= probe) active = panel.dataset.ledgerPanel || active;
-    });
+    for (let i = 0; i < panels.length; i++) {
+      if (panels[i].getBoundingClientRect().top <= probe) {
+        active = panels[i].dataset.ledgerPanel || active;
+      }
+    }
     if (active && active !== led.detailTab) {
       led.detailTab = active;
       setLedgerTabUI(active);
@@ -742,7 +761,9 @@
     window.addEventListener(
       "scroll",
       () => {
-        if (ticking) return;
+        if (ticking || led.appScreen !== "detailLedger" || led.ledgerScrollLock || led.pendingDetailTab) {
+          return;
+        }
         ticking = true;
         requestAnimationFrame(() => {
           ticking = false;
@@ -1986,6 +2007,11 @@
       summaries.loanConfig = loanCfg;
       led.detailTech = tech;
       allocations = allocData?.allocations || [];
+      led.carStatsCache[year] = {
+        service: svc,
+        consumables: cons,
+        allocations,
+      };
       await fetchCarStatsYears(asset);
     }
 
@@ -2406,6 +2432,8 @@
     }
     if (isLedger && !led.pendingDetailTab) {
       requestAnimationFrame(() => updateLedgerTabFromScroll());
+    } else if (!isLedger) {
+      releaseLedgerScrollLock();
     }
   }
 

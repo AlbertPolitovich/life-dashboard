@@ -41,12 +41,20 @@ cd api && ./run.sh          # нужен ../bot/.venv
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261202-fill-tiles` · `app.js?v=20261202-fill-tiles` · `charts.js?v=20261202-fill-tiles` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20260821-export-name` ·
-`ledger.js?v=20261203-mortgage-balance` · `diary.js?v=20260817-diary-month-gap`
+`styles.css?v=20261203-scroll-perf` · `app.js?v=20261203-scroll-perf` · `charts.js?v=20261203-scroll-perf` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261203-scroll-perf` ·
+`ledger.js?v=20261203-scroll-perf` · `diary.js?v=20260817-diary-month-gap`
 
 **Эталон UI финансов:** то, что на проде / в `mini-app/finance.js` (+ `charts.js`). Отдельного canvas-мокапа **нет** (был набросок дизайна, файла нет) — не искать `finance-mockup.canvas.tsx`.
 
 ---
+
+## Скролл и плавность Mini App · декабрь 2026 (не откатывать)
+
+- `LifePageScrollLock` не переводит `body` в `position: fixed` / `overflow: hidden` (нет reflow, прыжка скролла и сдвига sticky-шапки при свайпах).
+- Свайпы (`ledger.js`, `finance.js`, KPI/strip/edge-back в `app.js`): `pointermove`/`pointerup` вешаются только на время жеста (0 постоянных non-passive слушателей на `document`), ранний выход при вертикальном скролле (`|dy| >= 8`), захват горизонтали только при `|dx| >= 18 && |dx| > |dy| * 1.5`.
+- Scroll-spy в Финансах и Ledger: ранний выход до `rAF`, кэш DOM-элементов, убрано переключение неиспользуемого `.is-active` на секциях-панелях, мгновенная разблокировка при ручном `touchstart`/`wheel`, убран лишний двойной прыжок на «Историю» и 3 дублирующих запроса текущего года в Audi.
+- `styles.css`: удалено ~3 700 строк мёртвых дублей (~31%), добавлены `overflow-anchor: none` на `.ledger-sections`, `overscroll-behavior: contain` и `dvh`-фолбеки для скроллируемых шитов.
+- `charts.js`: `renderProductMacroDonut` уничтожает предыдущий инстанс Chart.js и рисует без анимации. Cache: `?v=20261203-scroll-perf`.
 
 ## Ledger · Сапроново · декабрь 2026
 

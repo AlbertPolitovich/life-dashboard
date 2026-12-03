@@ -4,7 +4,7 @@
 
 **Прод:** https://dash.svodbot.ru/mini-app/ · локально: http://127.0.0.1:8765/mini-app/
 
-**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261203-mortgage-balance` · `styles.css?v=20261202-fill-tiles` · `app.js?v=20261202-fill-tiles`
+**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261203-scroll-perf` · `styles.css?v=20261203-scroll-perf` · `app.js?v=20261203-scroll-perf`
 
 **Деплой:** `./deploy/deploy-dual.sh selectel` · bump `?v=` в `index.html`
 
