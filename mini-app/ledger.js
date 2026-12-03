@@ -625,7 +625,7 @@
   function tabsForAsset(asset) {
     const tabs = ["overview"];
     if (asset?.kind === "apartment") {
-      tabs.push("mortgage", "repair", "kvartplata");
+      tabs.push("mortgage", "repair");
     }
     if (asset?.kind === "car") {
       tabs.push("consumables", "service", "tech");
