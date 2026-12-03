@@ -28,7 +28,7 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261203-scroll-perf" />
+  <link rel="stylesheet" href="styles.css?v=20261203-cleanup" />
 </head>
 <body>
   <div class="web-login" id="webLoginGate" hidden>
@@ -374,10 +374,6 @@
           <p class="finance-section-head">Ремонт</p>
           <div id="ledgerApartmentRepairPanel"></div>
         </section>
-        <section class="ledger-tab-panel" data-ledger-panel="kvartplata" aria-label="Кварплата">
-          <p class="finance-section-head">Кварплата</p>
-          <div id="ledgerApartmentKvartplataPanel"></div>
-        </section>
         <section class="ledger-tab-panel" data-ledger-panel="consumables" aria-label="Расходники">
           <p class="finance-section-head">Расходники</p>
           <div id="ledgerCarConsumablesPanel"></div>
@@ -605,27 +601,6 @@
     </div>
   </div>
 
-  <div class="nutrition-sheet dish-item-sheet" id="dishItemSheet" hidden>
-    <button type="button" class="nutrition-sheet__backdrop" id="dishItemBackdrop" aria-label="Закрыть"></button>
-    <div class="nutrition-sheet__panel" role="dialog" aria-labelledby="dishItemTitle">
-      <p class="nutrition-sheet__title" id="dishItemTitle">—</p>
-      <div id="dishItemCookBlock" hidden>
-        <p class="nutrition-sheet__label">Как готовишь</p>
-        <button type="button" class="dish-item-cook-btn" id="dishItemCookBtn" aria-haspopup="dialog" aria-controls="dishCookPickSheet">Сырой</button>
-        <p class="nutrition-sheet__cook-hint" id="dishItemCookHint" hidden></p>
-      </div>
-      <label class="field-label"><span id="dishItemGramsLabel">Граммы</span>
-        <input class="field-input field-input--numeric" id="dishItemGrams" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="например 120" />
-      </label>
-      <div id="dishItemOilBlock" hidden>
-        <label class="field-label">Сколько грамм масла было добавлено
-          <input class="field-input field-input--numeric" id="dishItemOil" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="например 8" />
-        </label>
-      </div>
-      <button type="button" class="cta-btn" id="dishItemDoneBtn">Готово</button>
-    </div>
-  </div>
-
   <div class="bju-info-sheet" id="dishCookPickSheet" hidden>
     <button type="button" class="bju-info-sheet__backdrop" id="dishCookPickBackdrop" aria-label="Закрыть"></button>
     <div class="bju-info-sheet__panel" role="dialog" aria-labelledby="dishCookPickTitle">
@@ -819,10 +794,10 @@
     </div>
   </div>
 
-  <script src="charts.js?v=20261203-scroll-perf"></script>
-  <script src="finance.js?v=20261203-scroll-perf"></script>
-  <script src="diary.js?v=20260817-diary-month-gap"></script>
-  <script src="ledger.js?v=20261203-scroll-perf"></script>
-  <script src="app.js?v=20261203-scroll-perf"></script>
+  <script src="charts.js?v=20261203-cleanup"></script>
+  <script src="finance.js?v=20261203-cleanup"></script>
+  <script src="diary.js?v=20261203-cleanup"></script>
+  <script src="ledger.js?v=20261203-cleanup"></script>
+  <script src="app.js?v=20261203-cleanup"></script>
 </body>
 </html>

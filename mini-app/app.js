@@ -7,10 +7,9 @@
  * Не возвращать api-queue (глобальная очередь — хуже на телефоне).
  */
 
-const { destroyCharts, renderProductMacroDonut, renderProductivityRadar } = window.LifeCharts || {
+const { destroyCharts, renderProductMacroDonut } = window.LifeCharts || {
   destroyCharts() {},
   renderProductMacroDonut() {},
-  renderProductivityRadar() {},
 };
 
 const DETAIL_TITLE = {
@@ -522,8 +521,6 @@ const state = {
   routine: [],
   sportValues: new Map(),
   saving: false,
-  wheelOpen: false,
-  wheel: { day: 1, month: 1, year: new Date().getFullYear() },
   productivityPeriod: "week",
   productivityDetailMonthKey: null,
   sportPeriod: "week",
@@ -546,7 +543,6 @@ const state = {
   nutritionQuickAddFoodId: null,
   nutritionQuickAddMeal: "breakfast",
   nutritionSheetMode: "add",
-  nutritionEditEntryId: null,
   nutritionCookMode: "plain",
   nutritionViewServing: null,
   nutritionViewServingEntry: null,
@@ -630,17 +626,6 @@ const els = {
   dishCreateNoteResize: document.getElementById("dishCreateNoteResize"),
   dishCreateError: document.getElementById("dishCreateError"),
   dishCreateSaveBtn: document.getElementById("dishCreateSaveBtn"),
-  dishItemSheet: document.getElementById("dishItemSheet"),
-  dishItemBackdrop: document.getElementById("dishItemBackdrop"),
-  dishItemTitle: document.getElementById("dishItemTitle"),
-  dishItemCookBlock: document.getElementById("dishItemCookBlock"),
-  dishItemCookBtn: document.getElementById("dishItemCookBtn"),
-  dishItemCookHint: document.getElementById("dishItemCookHint"),
-  dishItemGramsLabel: document.getElementById("dishItemGramsLabel"),
-  dishItemGrams: document.getElementById("dishItemGrams"),
-  dishItemOilBlock: document.getElementById("dishItemOilBlock"),
-  dishItemOil: document.getElementById("dishItemOil"),
-  dishItemDoneBtn: document.getElementById("dishItemDoneBtn"),
   dishCookPickSheet: document.getElementById("dishCookPickSheet"),
   dishCookPickBackdrop: document.getElementById("dishCookPickBackdrop"),
   dishCookPickClose: document.getElementById("dishCookPickClose"),
@@ -722,12 +707,6 @@ const els = {
   sportDateLine: document.getElementById("sportDateLine"),
   routineDayBadge: document.getElementById("routineDayBadge"),
   sportDayBadge: document.getElementById("sportDayBadge"),
-  customDateChoice: document.getElementById("customDateChoice"),
-  dateWheelWrap: document.getElementById("dateWheelWrap"),
-  wheelDay: document.getElementById("wheelDay"),
-  wheelMonth: document.getElementById("wheelMonth"),
-  wheelYear: document.getElementById("wheelYear"),
-  wheelDoneBtn: document.getElementById("wheelDoneBtn"),
   errorBadge: document.getElementById("errorBadge"),
   formZoneHistory: document.getElementById("formZoneHistory"),
   routineCounter: document.getElementById("routineCounter"),
@@ -1977,10 +1956,6 @@ async function refreshHomeScreen(opts = {}) {
   return data;
 }
 
-function mealLabelById(mealId) {
-  return NUTRITION_MEALS.find((m) => m.id === mealId)?.label || mealId;
-}
-
 function productFromMealEntry(entry) {
   const product = {
     id: entry.foodId || entry.productId,
@@ -2011,14 +1986,6 @@ async function fetchNutritionItemDetail(entry) {
   }
   const data = await apiGet("/nutrition/product", { productId: entry.productId });
   return data.product;
-}
-
-async function openProductDetailFromMealEntry(entry) {
-  state.nutritionBackScreen = "detailNutrition";
-  let product = productFromMealEntry(entry);
-  if (product.kcalPer100g == null) product = await fetchNutritionItemDetail(entry);
-  cacheNutritionItem(product);
-  openProductDetail(product, "detailNutrition", { serving: entry });
 }
 
 async function openProductDetailFromMealName(entry) {
@@ -2671,10 +2638,6 @@ function dishEditItem() {
   return state.dishItems.find((row) => row.key === state.dishEditKey) || null;
 }
 
-function isDishItemSheetOpen() {
-  return Boolean(els.dishItemSheet && !els.dishItemSheet.hidden);
-}
-
 function isDishCookPickOpen() {
   return Boolean(els.dishCookPickSheet && !els.dishCookPickSheet.hidden);
 }
@@ -2873,7 +2836,6 @@ function openDishCreateRename() {
 
 function resetDishCreateState() {
   closeDishCookPickSheet();
-  closeDishItemSheet();
   state.dishCreateStep = 1;
   state.dishItems = [];
   state.dishItemSeq = 0;
@@ -3140,27 +3102,10 @@ function renderDishCreateItems() {
     .join("");
 }
 
-function syncDishItemSheet() {
-  const item = dishEditItem();
-  if (!item) return;
-  const kind = dishIngredientKind(item);
-  if (els.dishItemTitle) els.dishItemTitle.textContent = diaryDisplayName(item.name);
-  if (els.dishItemCookBlock) els.dishItemCookBlock.hidden = true;
-  if (els.dishItemOilBlock) els.dishItemOilBlock.hidden = true;
-  if (els.dishItemGramsLabel) {
-    const rawHint = kind === "meat_fish" || kind === "veg" ? "сырой" : kind ? "сухой" : "";
-    els.dishItemGramsLabel.textContent = rawHint ? `Граммы · ${rawHint}` : "Граммы";
-  }
-  if (els.dishItemGrams && document.activeElement !== els.dishItemGrams) {
-    els.dishItemGrams.value = item.grams || "";
-  }
-}
-
 function openDishIngredientCard(key, opts = {}) {
   const item = state.dishItems.find((row) => row.key === key);
   if (!item) return;
   state.dishEditKey = key;
-  if (els.dishItemSheet) els.dishItemSheet.hidden = true;
   hideDishCreateSheetKeepState();
   const product = dishItemAsProduct(item);
   state.nutritionViewProduct = product;
@@ -3212,22 +3157,6 @@ function closeDishIngredientCard() {
   restoreDishCreateSheet();
 }
 
-function openDishItemSheet(key, opts = {}) {
-  openDishIngredientCard(key, opts);
-}
-
-function closeDishItemSheet() {
-  closeDishCookPickSheet();
-  if (!els.dishItemSheet) return;
-  const active = document.activeElement;
-  if (active && els.dishItemSheet.contains(active) && typeof active.blur === "function") {
-    active.blur();
-  }
-  els.dishItemSheet.hidden = true;
-  state.dishEditKey = null;
-  syncTelegramBackButton();
-}
-
 function openDishCookPickSheet(target = "item") {
   if (!els.dishCookPickSheet || !els.dishCookPickOptions) return;
   // Готовка блюда целиком — segmented на шите сборки; попап только для ингредиента.
@@ -3250,7 +3179,6 @@ function openDishCookPickSheet(target = "item") {
     btn.addEventListener("click", () => applyDishCookPick(btn.dataset.dishCookPick));
   });
   els.dishCookPickSheet.hidden = false;
-  if (els.dishItemCookBtn) els.dishItemCookBtn.setAttribute("aria-expanded", "true");
   if (els.productDishCookBtn) els.productDishCookBtn.setAttribute("aria-expanded", "true");
 }
 
@@ -3259,7 +3187,6 @@ function closeDishCookPickSheet() {
   els.dishCookPickSheet.hidden = true;
   if (els.dishCookPickOptions) els.dishCookPickOptions.innerHTML = "";
   state.dishCookPickTarget = null;
-  if (els.dishItemCookBtn) els.dishItemCookBtn.setAttribute("aria-expanded", "false");
   if (els.productDishCookBtn) els.productDishCookBtn.setAttribute("aria-expanded", "false");
 }
 
@@ -3290,15 +3217,6 @@ function patchDishItemFromCard() {
     item.grams = formatSheetGramsValue(grams) || String(grams);
   }
   item.oilGrams = "";
-}
-
-function patchDishItemFromSheet() {
-  const item = dishEditItem();
-  if (!item) return;
-  if (els.dishItemGrams) item.grams = els.dishItemGrams.value;
-  item.oilGrams = "";
-  renderDishCreateItems();
-  updateDishCreatePreview();
 }
 
 function updateDishCreatePreview() {
@@ -4442,7 +4360,6 @@ function closeNutritionQuickAdd() {
   state.nutritionQuickAddProductId = null;
   state.nutritionQuickAddFoodId = null;
   state.nutritionSheetMode = "add";
-  state.nutritionEditEntryId = null;
   state.nutritionCookMode = "plain";
   if (els.nutritionSheetMealBlock) els.nutritionSheetMealBlock.hidden = false;
   if (els.nutritionSheetCookBlock) els.nutritionSheetCookBlock.hidden = false;
@@ -4462,7 +4379,6 @@ function openNutritionQuickAdd(product, explicitMeal) {
   const meal = resolveQuickAddMeal(explicitMeal);
   const isFood = Boolean(product.fromCatalog || product.foodId);
   state.nutritionSheetMode = "add";
-  state.nutritionEditEntryId = null;
   if (isFood) {
     const foodId = Number(product.foodId || product.id);
     state.nutritionQuickAddFoodId = foodId;
@@ -4511,45 +4427,6 @@ function openNutritionQuickAdd(product, explicitMeal) {
   });
 }
 
-function openNutritionEditGrams(entry) {
-  if (!entry?.id || !els.nutritionQuickAddSheet) return;
-  state.nutritionSheetMode = "edit";
-  state.nutritionEditEntryId = entry.id;
-  const product = productFromMealEntry(entry);
-  if (entry.foodId) {
-    state.nutritionQuickAddFoodId = entry.foodId;
-    state.nutritionQuickAddProductId = null;
-    state.nutritionFoodById.set(Number(entry.foodId), product);
-  } else {
-    state.nutritionQuickAddProductId = entry.productId || null;
-    state.nutritionQuickAddFoodId = null;
-    if (entry.productId) state.nutritionProductsById.set(Number(entry.productId), product);
-  }
-  const cookModes = cookModesForProduct(product);
-  const modeOk =
-    entry.cookMode && cookModes && cookModes.some((m) => m.id === entry.cookMode);
-  state.nutritionCookMode = modeOk ? entry.cookMode : "plain";
-  if (els.nutritionSheetProductName) els.nutritionSheetProductName.textContent = entry.name;
-  if (els.nutritionSheetMealBlock) els.nutritionSheetMealBlock.hidden = true;
-  if (els.nutritionSheetCookLabel) els.nutritionSheetCookLabel.textContent = "Как взвешиваешь";
-  if (els.nutritionSheetCook) els.nutritionSheetCook.setAttribute("aria-label", "Как взвешиваешь");
-  const oilVal = Number(entry.oilGrams);
-  if (els.nutritionSheetOil) {
-    els.nutritionSheetOil.value =
-      modeOk && isFryCookMode(state.nutritionCookMode) && oilVal > 0
-        ? formatSheetGramsValue(oilVal) || String(oilVal)
-        : "";
-  }
-  if (els.nutritionSheetCookBlock) els.nutritionSheetCookBlock.hidden = !cookModes;
-  if (els.nutritionSheetSubmit) els.nutritionSheetSubmit.textContent = "Сохранить";
-  if (els.nutritionSheetGrams) els.nutritionSheetGrams.value = formatSheetGramsValue(entry.grams);
-  renderCookModeButtons(product);
-  updateCookSheetMeta();
-  els.nutritionQuickAddSheet.hidden = false;
-  document.body.classList.add("nutrition-sheet-open");
-  requestAnimationFrame(() => focusWithoutScroll(els.nutritionSheetGrams));
-}
-
 function openNutritionQuickAddById(productId, explicitMeal) {
   const p = state.nutritionProductsById.get(Number(productId));
   if (p) openNutritionQuickAdd(p, explicitMeal);
@@ -4589,15 +4466,6 @@ async function submitNutritionQuickAdd() {
       isFryCookMode(modeId) ? String(els.nutritionSheetOil?.value || "").trim() : "";
     closeNutritionQuickAdd();
     closeDishIngredientCard();
-    return;
-  }
-
-  if (state.nutritionSheetMode === "edit") {
-    if (!state.nutritionEditEntryId) throw new Error("Запись не выбрана");
-    const oil =
-      isFryCookMode(modeId) ? String(els.nutritionSheetOil?.value || "").trim() : "0";
-    await updateMealEntryGrams(state.nutritionEditEntryId, weighed, modeId, oil);
-    closeNutritionQuickAdd();
     return;
   }
 
@@ -5935,7 +5803,7 @@ function applyThemeFromTelegram() {
 
 function syncTelegramBackButton() {
   if (!tg?.BackButton) return;
-  if (isDishCreateSheetOpen() || isDishItemSheetOpen() || isDishCookPickOpen() || isProductCreateSheetOpen()) {
+  if (isDishCreateSheetOpen() || isDishCookPickOpen() || isProductCreateSheetOpen()) {
     tg.BackButton.show();
     return;
   }
@@ -5944,7 +5812,7 @@ function syncTelegramBackButton() {
 }
 
 function edgeBackAvailable() {
-  if (isDishCreateSheetOpen() || isDishItemSheetOpen() || isDishCookPickOpen()) return true;
+  if (isDishCreateSheetOpen() || isDishCookPickOpen()) return true;
   if (isProductCreateSheetOpen()) return true;
   if (els.bjuInfoSheet && !els.bjuInfoSheet.hidden) return true;
   if (state.screen !== "home") return true;
@@ -5968,10 +5836,6 @@ function navigateBack() {
   }
   if (isDishIngredientCardOpen()) {
     closeDishIngredientCard();
-    return;
-  }
-  if (isDishItemSheetOpen()) {
-    closeDishItemSheet();
     return;
   }
   if (isDishCreateSheetOpen()) {
@@ -6011,7 +5875,6 @@ function navigateBack() {
         .catch((err) => setDayError(String(err.message || err)));
       return;
     }
-    closeWheel();
     clearFillOnboardingTimer();
     state.selectedDate = null;
     state.fillMode = "morning";
@@ -7262,7 +7125,6 @@ async function openMorningFill() {
   state.fillMode = "morning";
   state.routineDate = yesterdayIso();
   state.sportDate = todayIso();
-  closeWheel();
   setDayError(null);
   initFillOnboardingOnOpen();
   setScreen("dayForm");
@@ -7427,17 +7289,6 @@ function sportCellHtml(def, idPrefix) {
     </label>`;
 }
 
-function sportInputHtml(def, idPrefix) {
-  const val = state.sportValues.get(def.col) ?? "";
-  const id = `${idPrefix}-${def.col}`;
-  return `
-    <label class="sport-row" for="${id}">
-      <span class="sport-row__label">${def.label}</span>
-      <input class="sport-row__input" id="${id}" type="text" inputmode="decimal"
-        placeholder="—" data-col="${def.col}" value="${escapeAttr(val)}" />
-    </label>`;
-}
-
 function escapeAttr(s) {
   return String(s)
     .replace(/&/g, "&amp;")
@@ -7509,9 +7360,7 @@ function renderSportFields(opts = {}) {
 
     const divider = i > 0 ? " sport-block--divider" : "";
     const hasFillClass = filled.length ? " sport-block--has-fill" : "";
-    const fieldsHtml = preview
-      ? filled.map(sportPreviewRowHtml).join("")
-      : sportBlockVisibleFields(block).map((d) => sportInputHtml(d, idPrefix)).join("");
+    const fieldsHtml = filled.map(sportPreviewRowHtml).join("");
 
     return `
       <section class="sport-block${divider}${hasFillClass}" data-sport-block="${block.id}">
@@ -7555,223 +7404,6 @@ function setActiveTab(tab) {
   els.panelRoutine?.classList.toggle("is-active", isRoutine);
   setElHidden(els.panelSport, isRoutine);
   els.panelSport?.classList.toggle("is-active", !isRoutine);
-}
-
-function daysInMonth(year, month) {
-  return new Date(year, month, 0).getDate();
-}
-
-function clampWheelDay() {
-  const max = daysInMonth(state.wheel.year, state.wheel.month);
-  if (state.wheel.day > max) state.wheel.day = max;
-  if (state.wheel.day < 1) state.wheel.day = 1;
-}
-
-function wheelIsoFromState() {
-  clampWheelDay();
-  const y = state.wheel.year;
-  const m = String(state.wheel.month).padStart(2, "0");
-  const d = String(state.wheel.day).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-let wheelScrollLocked = false;
-let wheelScrollUnlockTimer = null;
-const wheelColumnAbort = { day: null, month: null, year: null };
-
-function lockWheelScroll(ms = 200) {
-  wheelScrollLocked = true;
-  clearTimeout(wheelScrollUnlockTimer);
-  wheelScrollUnlockTimer = setTimeout(() => {
-    wheelScrollLocked = false;
-  }, ms);
-}
-
-function scrollColumnToValue(colEl, value) {
-  const item = colEl.querySelector(`.wheel-item[data-value="${Number(value)}"]`);
-  if (!item) return;
-  colEl.scrollTop = item.offsetTop - colEl.clientHeight / 2 + item.offsetHeight / 2;
-  colEl.querySelectorAll(".wheel-item").forEach((el) => {
-    el.classList.toggle("is-selected", el === item);
-  });
-}
-
-function buildWheelColumn(colEl, values, selectedValue, onSelect, abortKey) {
-  if (!colEl) return;
-  if (abortKey && wheelColumnAbort[abortKey]) {
-    wheelColumnAbort[abortKey].abort();
-  }
-  const abort =
-    abortKey != null ? new AbortController() : null;
-  if (abortKey && abort) wheelColumnAbort[abortKey] = abort;
-
-  colEl.replaceChildren();
-
-  const top = document.createElement("div");
-  top.className = "wheel-spacer";
-  const bottom = document.createElement("div");
-  bottom.className = "wheel-spacer";
-  colEl.appendChild(top);
-
-  const items = [];
-  const selectedNum = Number(selectedValue);
-
-  for (const v of values) {
-    const el = document.createElement("div");
-    el.className = "wheel-item";
-    el.dataset.value = String(v.value);
-    el.textContent = v.label;
-    if (Number(v.value) === selectedNum) el.classList.add("is-selected");
-    el.addEventListener("click", () => {
-      lockWheelScroll(320);
-      scrollColumnToValue(colEl, v.value);
-      onSelect(Number(v.value));
-    });
-    colEl.appendChild(el);
-    items.push({ el, value: Number(v.value) });
-  }
-
-  colEl.appendChild(bottom);
-
-  let scrollTimer = null;
-  colEl.addEventListener(
-    "scroll",
-    () => {
-      if (wheelScrollLocked) return;
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        if (wheelScrollLocked) return;
-        const center = colEl.scrollTop + colEl.clientHeight / 2;
-        let best = items[0];
-        let bestDist = Infinity;
-        for (const item of items) {
-          const mid = item.el.offsetTop + item.el.offsetHeight / 2;
-          const dist = Math.abs(mid - center);
-          if (dist < bestDist) {
-            bestDist = dist;
-            best = item;
-          }
-        }
-        if (!best) return;
-        items.forEach((i) => i.el.classList.toggle("is-selected", i === best));
-        onSelect(best.value);
-      }, 80);
-    },
-    { passive: true, signal: abort?.signal }
-  );
-}
-
-function setWheelToToday() {
-  const now = new Date();
-  state.wheel = {
-    day: now.getDate(),
-    month: now.getMonth() + 1,
-    year: now.getFullYear(),
-  };
-}
-
-function wheelDayValues() {
-  const maxDay = daysInMonth(state.wheel.year, state.wheel.month);
-  const days = [];
-  for (let d = 1; d <= maxDay; d += 1) {
-    days.push({ value: d, label: String(d) });
-  }
-  return days;
-}
-
-function wheelMonthValues() {
-  return MONTH_NAMES.map((name, i) => ({
-    value: i + 1,
-    label: name,
-  }));
-}
-
-function wheelYearValues() {
-  const years = [];
-  const yNow = new Date().getFullYear();
-  for (let y = yNow; y >= yNow - 2; y -= 1) {
-    years.push({ value: y, label: String(y) });
-  }
-  return years;
-}
-
-function renderWheelDayColumn() {
-  clampWheelDay();
-  buildWheelColumn(
-    els.wheelDay,
-    wheelDayValues(),
-    state.wheel.day,
-    (v) => {
-      state.wheel.day = v;
-    },
-    "day"
-  );
-}
-
-function renderWheelMonthColumn() {
-  buildWheelColumn(els.wheelMonth, wheelMonthValues(), state.wheel.month, (v) => {
-    if (state.wheel.month === v) return;
-    state.wheel.month = v;
-    clampWheelDay();
-    lockWheelScroll(200);
-    renderWheelDayColumn();
-    scrollColumnToValue(els.wheelDay, state.wheel.day);
-  }, "month");
-}
-
-function renderWheelYearColumn() {
-  buildWheelColumn(els.wheelYear, wheelYearValues(), state.wheel.year, (v) => {
-    if (state.wheel.year === v) return;
-    state.wheel.year = v;
-    clampWheelDay();
-    lockWheelScroll(200);
-    renderWheelDayColumn();
-    scrollColumnToValue(els.wheelDay, state.wheel.day);
-  }, "year");
-}
-
-function scrollWheelsToState() {
-  lockWheelScroll(280);
-  scrollColumnToValue(els.wheelDay, state.wheel.day);
-  scrollColumnToValue(els.wheelMonth, state.wheel.month);
-  scrollColumnToValue(els.wheelYear, state.wheel.year);
-}
-
-function renderDateWheel() {
-  if (!els.wheelDay || !els.wheelMonth || !els.wheelYear) return;
-  clampWheelDay();
-  renderWheelDayColumn();
-  renderWheelMonthColumn();
-  renderWheelYearColumn();
-}
-
-function initDateWheel() {
-  if (!els.wheelDay) return;
-  setWheelToToday();
-  renderDateWheel();
-}
-
-function openWheel() {
-  if (!els.dateWheelWrap || !els.wheelDay) return;
-  state.wheelOpen = true;
-  els.dateWheelWrap.hidden = false;
-  els.customDateChoice.classList.add("is-open");
-  els.customDateChoice.setAttribute("aria-expanded", "true");
-  setWheelToToday();
-  lockWheelScroll(450);
-  renderDateWheel();
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => scrollWheelsToState());
-  });
-}
-
-function closeWheel() {
-  state.wheelOpen = false;
-  if (els.dateWheelWrap) els.dateWheelWrap.hidden = true;
-  if (els.customDateChoice) {
-    els.customDateChoice.classList.remove("is-open");
-    els.customDateChoice.setAttribute("aria-expanded", "false");
-  }
 }
 
 
@@ -7956,14 +7588,10 @@ async function silentRefreshCurrentScreen(opts = {}) {
     if (s === "home") {
       if (!force && Date.now() - lastHomeFullLoadAt < HOME_REFRESH_COOLDOWN_MS) return;
       await refreshHomeScreen({ fresh: true });
-    } else if (s === "detailLedger") {
-      await window.LifeLedger?.loadHome?.();
     } else if (s === "detailProductivity") {
       await refreshProductivityDetail();
     } else if (s === "detailSport") {
       await refreshSportDetail();
-    } else if (s === "detailNutrition") {
-      await refreshNutritionDetail();
     } else if (s === "diaryCalendar") {
       await window.LifeDiary?.renderCalendar?.();
     }
@@ -8113,15 +7741,8 @@ async function bootstrap() {
     }, 220);
   });
   els.dishCreateSaveBtn?.addEventListener("click", () => submitDishCreate().catch((err) => setDishCreateError(String(err.message || err))));
-  els.dishItemBackdrop?.addEventListener("click", () => closeDishItemSheet());
-  els.dishItemDoneBtn?.addEventListener("click", () => closeDishItemSheet());
-  els.dishItemCookBtn?.addEventListener("click", () => openDishCookPickSheet("item"));
   els.dishCookPickBackdrop?.addEventListener("click", () => closeDishCookPickSheet());
   els.dishCookPickClose?.addEventListener("click", () => closeDishCookPickSheet());
-  els.dishItemGrams?.addEventListener("input", () => {
-    patchDishItemFromSheet();
-    scheduleNumericCaretFix(els.dishItemGrams);
-  });
   els.dishCreateOil?.addEventListener("input", () => {
     state.dishOilGrams = els.dishCreateOil.value;
     if ((state.dishCookMode || "plain") !== "fry_meat") state.dishOilGrams = "";
@@ -8139,14 +7760,14 @@ async function bootstrap() {
       const remove = ev.target.closest("[data-dish-remove]");
       if (remove) {
         const key = remove.dataset.dishRemove;
-        if (state.dishEditKey === key) closeDishItemSheet();
+        if (state.dishEditKey === key) state.dishEditKey = null;
         state.dishItems = state.dishItems.filter((item) => item.key !== key);
         renderDishCreateItems();
         updateDishCreatePreview();
         return;
       }
       const row = ev.target.closest("[data-dish-item]");
-      if (row?.dataset.dishItem) openDishItemSheet(row.dataset.dishItem);
+      if (row?.dataset.dishItem) openDishIngredientCard(row.dataset.dishItem);
     });
   }
   els.productCreateBackdrop?.addEventListener("click", () => closeProductCreateSheet());

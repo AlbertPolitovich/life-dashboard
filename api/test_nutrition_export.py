@@ -4,16 +4,11 @@ from __future__ import annotations
 
 import csv
 import io
-import sys
 import unittest
 from datetime import date
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bot"))
-
-from kbju import SportDayKind  # noqa: E402
+from kbju import SportDayKind
 
 from nutrition_read import (
     NUTRITION_CSV_HEADER,

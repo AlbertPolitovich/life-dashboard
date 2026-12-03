@@ -18,8 +18,8 @@ AMSTERDAM_HOST="${AMSTERDAM_HOST:-194.135.20.35}"
 COMPOSE="${ROOT}/deploy/docker-compose.vps.yml"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# shellcheck source=../bot/deploy/ssh-common.sh
-source "${SCRIPT_DIR}/../bot/deploy/ssh-common.sh"
+# shellcheck source=./ssh-common.sh
+source "${SCRIPT_DIR}/ssh-common.sh"
 
 POSTGRES_PASSWORD="$(grep 'POSTGRES_PASSWORD:' "${COMPOSE}" | head -1 | sed 's/.*POSTGRES_PASSWORD:[[:space:]]*//')"
 if [[ -z "${POSTGRES_PASSWORD}" ]]; then
@@ -48,14 +48,14 @@ restart_api() {
     'chown -R lifebot:lifebot /opt/life-dashboard/api /opt/life-dashboard/mini-app 2>/dev/null || true; systemctl restart life-dashboard-api'
 }
 
-# Merge api/.env on VPS: keep existing DATABASE_URL (prod password), refresh LD_ACCESS_TOKEN.
+# Merge api/.env on VPS: keep existing DATABASE_URL (prod password) and TELEGRAM_BOT_TOKEN, refresh LD_ACCESS_TOKEN.
 write_api_env() {
   local host="$1"
   local db_url="$2"
   local tmp_token
   tmp_token="$(mktemp)"
   if [[ -f "${ROOT}/api/.env" ]]; then
-    grep -E '^LD_ACCESS_TOKEN=.+' "${ROOT}/api/.env" | head -1 >"${tmp_token}" || true
+    grep -E '^(LD_ACCESS_TOKEN|TELEGRAM_BOT_TOKEN|BOT_TOKEN)=.+' "${ROOT}/api/.env" >"${tmp_token}" || true
   else
     : >"${tmp_token}"
   fi
@@ -69,13 +69,24 @@ EXISTING_DB=""
 if [[ -f "\$ENV_FILE" ]]; then
   EXISTING_DB="\$(grep -E '^DATABASE_URL=.+' "\$ENV_FILE" | head -1 || true)"
 fi
-TOKEN_LINE="\$(cat /tmp/ld_access_token.line 2>/dev/null || true)"
+TOKEN_LINE="\$(grep -E '^LD_ACCESS_TOKEN=.+' /tmp/ld_access_token.line 2>/dev/null | head -1 || true)"
 if [[ -z "\$TOKEN_LINE" && -f "\$ENV_FILE" ]]; then
   TOKEN_LINE="\$(grep -E '^LD_ACCESS_TOKEN=.+' "\$ENV_FILE" | head -1 || true)"
+fi
+TG_LINE="\$(grep -E '^(TELEGRAM_BOT_TOKEN|BOT_TOKEN)=.+' /tmp/ld_access_token.line 2>/dev/null | head -1 || true)"
+if [[ -z "\$TG_LINE" && -f "\$ENV_FILE" ]]; then
+  TG_LINE="\$(grep -E '^(TELEGRAM_BOT_TOKEN|BOT_TOKEN)=.+' "\$ENV_FILE" | head -1 || true)"
+fi
+if [[ -z "\$TG_LINE" && -f "${REMOTE}/!bot_SQL/.env.sql" ]]; then
+  BOT_VAL="\$(grep -E '^BOT_TOKEN=.+' "${REMOTE}/!bot_SQL/.env.sql" | head -1 | cut -d= -f2- | sed -e "s/^['\"]//" -e "s/['\"]$//" || true)"
+  if [[ -n "\$BOT_VAL" ]]; then
+    TG_LINE="TELEGRAM_BOT_TOKEN=\${BOT_VAL}"
+  fi
 fi
 {
   if [[ -n "\$EXISTING_DB" ]]; then echo "\$EXISTING_DB"; else echo "\$FALLBACK_DB"; fi
   if [[ -n "\$TOKEN_LINE" ]]; then echo "\$TOKEN_LINE"; fi
+  if [[ -n "\$TG_LINE" ]]; then echo "\$TG_LINE"; fi
 } >"\$ENV_FILE"
 chmod 600 "\$ENV_FILE"
 chown lifebot:lifebot "\$ENV_FILE" 2>/dev/null || true

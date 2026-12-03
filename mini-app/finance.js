@@ -154,12 +154,6 @@
     return formatRub(v);
   }
 
-  function foodColor(status) {
-    if (status === "ok") return "var(--green)";
-    if (status === "warn") return "var(--yellow)";
-    return "var(--red)";
-  }
-
   function foodSharePct(foodAmount, incomeReal) {
     const income = Number(incomeReal) || 0;
     if (income <= 0) return 0;
@@ -1041,19 +1035,11 @@
     return (planData?.planIncomeTotal || 0) + (planData?.planExpenseTotal || 0) > 0;
   }
 
-  function planItemsFromMap(planByCat) {
-    const items = [];
-    incomePlanCategories().forEach((c) => {
-      items.push({ categoryId: c.id, amountPlanned: planByCat[c.id] || 0 });
-    });
-    expensePlanCategories().forEach((c) => {
-      items.push({ categoryId: c.id, amountPlanned: planByCat[c.id] || 0 });
-    });
-    return items;
-  }
-
-  async function loadPlanForForm(monthKey) {
-    const planData = await api.apiGet("/finance/plan", { month: monthKey });
+  async function loadPlanForForm(monthKey, prefetchedPlanData = null) {
+    const planData =
+      prefetchedPlanData?.ok && prefetchedPlanData.month === monthKey
+        ? prefetchedPlanData
+        : await api.apiGet("/finance/plan", { month: monthKey });
     if (planHasAmounts(planData)) {
       return { planData, planByCat: planAmountByCategory(planData.items) };
     }
@@ -1977,16 +1963,6 @@
     return "var(--green)";
   }
 
-  function categoryExpenseTotals(plannedMap, factMap) {
-    let plan = 0;
-    let fact = 0;
-    expensePlanCategories().forEach((cat) => {
-      plan += Number(plannedMap[cat.id]) || 0;
-      fact += Number(factMap[cat.id]) || 0;
-    });
-    return { plan, fact };
-  }
-
   function categoryExpenseMaps(monthData, planData) {
     const { planned, fact: planFact } = planAmountMaps(planData);
     const monthFact = factAmountFromMonth(monthData);
@@ -2611,7 +2587,9 @@
     let planByCat = {};
     let reminders = [];
     try {
-      const loaded = await loadPlanForForm(planMonthKey());
+      const targetMonth = planMonthKey();
+      const prefetched = fin.planMonthData?.month === targetMonth ? fin.planMonthData : null;
+      const loaded = await loadPlanForForm(targetMonth, prefetched);
       planData = loaded.planData;
       planByCat = loaded.planByCat;
       const rem = await api.apiGet("/finance/reminders");
@@ -2642,8 +2620,13 @@
       fin.planMonthData = await api
         .apiGet("/finance/plan", { month: fin.monthKey })
         .catch(() => ({ items: [] }));
-      fin.overviewPlanFactMonthKey = "";
-      fin.overviewPlanFactData = null;
+      if (fin.monthKey === overviewPlanFactMonthKey()) {
+        fin.overviewPlanFactMonthKey = fin.monthKey;
+        fin.overviewPlanFactData = fin.planMonthData;
+      } else {
+        fin.overviewPlanFactMonthKey = "";
+        fin.overviewPlanFactData = null;
+      }
       await renderOverview(data);
       renderMetrics(data, fin.ytdData);
       await renderCategories(data, fin.planMonthData);

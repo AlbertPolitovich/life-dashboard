@@ -3,17 +3,11 @@
 from __future__ import annotations
 
 import calendar
-import sys
 from datetime import date, timedelta
-from decimal import Decimal
-from pathlib import Path
 
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bot"))
-
-from spheres import SPHERES  # noqa: E402
+from spheres import SPHERES
 
 from month_read import (  # noqa: E402
     _goal_map,

@@ -1,7 +1,6 @@
-/** Донаты Chart.js — размеры как index-sql.html (92×88) */
+/** Донаты Chart.js */
 
 (function () {
-  const DONUT_SIZE = 80;
   const chartInstances = [];
   let macroDonutChart = null;
 
@@ -15,215 +14,6 @@
       }
     }
     macroDonutChart = null;
-  }
-
-  function progressFillColor(pct) {
-    const pr = Number(pct) || 0;
-    if (pr >= 100) return "#2e7d32";
-    if (pr >= 50) return "#f9a825";
-    return "#c62828";
-  }
-
-  function donutDataForPercent(progressRaw) {
-    const pr = Number(progressRaw) || 0;
-    const arc = Math.min(Math.max(pr, 0), 100);
-    const colorKey = pr >= 100 ? 100 : pr;
-    const fill = progressFillColor(colorKey);
-    const track = "#eceff1";
-    return {
-      datasets: [
-        {
-          data: arc >= 100 ? [100, 0] : [arc, 100 - arc],
-          backgroundColor: [fill, track],
-          borderWidth: 0,
-          hoverOffset: 0,
-        },
-      ],
-    };
-  }
-
-  function miniDonutOptions() {
-    return {
-      type: "doughnut",
-      options: {
-        responsive: false,
-        maintainAspectRatio: false,
-        cutout: "70%",
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            enabled: true,
-            filter: (item) => item.dataIndex === 0,
-            callbacks: {
-              label(ctx) {
-                return ` ${Math.round(ctx.raw * 10) / 10}%`;
-              },
-            },
-          },
-        },
-      },
-    };
-  }
-
-  function renderSphereDonuts(hostEl, rows, clearChartsFirst = true) {
-    if (clearChartsFirst) destroyCharts();
-    hostEl.innerHTML = "";
-
-    if (typeof window.Chart === "undefined") {
-      hostEl.innerHTML =
-        '<p class="donut-fallback">Chart.js не загрузился. Обновите страницу или откройте через http://127.0.0.1:8765/mini-app/</p>';
-      return;
-    }
-
-    rows.forEach((r) => {
-      const pr = Number(r.progress) || 0;
-      const name = r.sphere || r.label || "—";
-      const cell = document.createElement("div");
-      cell.className = "donut-cell";
-      const wrap = document.createElement("div");
-      wrap.className = "donut-canvas-wrap";
-      const cv = document.createElement("canvas");
-      cv.width = DONUT_SIZE;
-      cv.height = DONUT_SIZE;
-      cv.setAttribute("role", "img");
-      cv.setAttribute("aria-label", `${name}: ${r.fact}/${r.goal} (${pr}%)`);
-      wrap.appendChild(cv);
-      cell.appendChild(wrap);
-      const nameEl = document.createElement("div");
-      nameEl.className = "donut-name";
-      nameEl.textContent = name;
-      cell.appendChild(nameEl);
-      const st = document.createElement("div");
-      st.className = "donut-stat";
-      st.textContent = `${r.fact}/${r.goal} (${pr}%)`;
-      cell.appendChild(st);
-      hostEl.appendChild(cell);
-
-      const chart = new window.Chart(cv, {
-        ...miniDonutOptions(),
-        data: donutDataForPercent(pr),
-      });
-      chartInstances.push(chart);
-    });
-  }
-
-  function renderSportDonuts(hostEl, sport) {
-    destroyCharts();
-    hostEl.innerHTML = "";
-
-    if (typeof window.Chart === "undefined") {
-      hostEl.innerHTML =
-        '<p class="donut-fallback">Chart.js не загрузился. Обновите страницу или откройте через http://127.0.0.1:8765/mini-app/</p>';
-      return;
-    }
-
-    if (!sport || typeof sport.totalMinutes !== "number") {
-      hostEl.innerHTML = '<p class="donut-fallback">Нет данных по спорту за месяц</p>';
-      return;
-    }
-
-    const cols = Array.isArray(sport.byMinColumn) ? sport.byMinColumn : [];
-    if (!cols.length) {
-      hostEl.innerHTML = '<p class="donut-fallback">Категории спорта не настроены</p>';
-      return;
-    }
-
-    cols.forEach((c) => {
-      const pr = Number(c.progress) || 0;
-      const m = Number(c.minutes) || 0;
-      const gPart = Number(c.goalPart) || 0;
-      const short =
-        (c.shortLabel && String(c.shortLabel).trim()) ||
-        String(c.label || "")
-          .replace(/, min$/i, "")
-          .trim();
-
-      const cell = document.createElement("div");
-      cell.className = "donut-cell";
-      const wrap = document.createElement("div");
-      wrap.className = "donut-canvas-wrap";
-      const cv = document.createElement("canvas");
-      cv.width = DONUT_SIZE;
-      cv.height = DONUT_SIZE;
-      cv.setAttribute("role", "img");
-      cv.setAttribute("aria-label", `${short}: ${m}/${gPart} мин (${pr}%)`);
-      wrap.appendChild(cv);
-      cell.appendChild(wrap);
-      const nameEl = document.createElement("div");
-      nameEl.className = "donut-name";
-      nameEl.textContent = short;
-      cell.appendChild(nameEl);
-      const st = document.createElement("div");
-      st.className = "donut-stat";
-      st.textContent = `${m}/${gPart} мин (${pr}%)`;
-      cell.appendChild(st);
-      hostEl.appendChild(cell);
-
-      const chart = new window.Chart(cv, {
-        ...miniDonutOptions(),
-        data: donutDataForPercent(pr),
-      });
-      chartInstances.push(chart);
-    });
-  }
-
-  function renderProductivityRadar(canvasEl, rows) {
-    if (!canvasEl) return;
-    if (typeof window.Chart === "undefined") return;
-
-    const labels = rows.map((r) => r.sphere || r.label || "—");
-    const ratio = rows.map((r) => {
-      const f = Number(r.fact) || 0;
-      const g = Number(r.goal) || 0;
-      return g > 0 ? Math.min(f / g, 1) : 0;
-    });
-
-    const chart = new window.Chart(canvasEl, {
-      type: "radar",
-      data: {
-        labels,
-        datasets: [
-          {
-            label: "Факт/Цель",
-            data: ratio,
-            fill: true,
-            backgroundColor: "rgba(78, 121, 167, 0.2)",
-            borderColor: "#4e79a7",
-            pointBackgroundColor: "#4e79a7",
-            borderWidth: 2,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            display: true,
-            position: "bottom",
-            labels: { boxWidth: 10, font: { size: 11 }, color: "#666" },
-          },
-        },
-        scales: {
-          r: {
-            min: 0,
-            max: 1,
-            ticks: {
-              stepSize: 0.2,
-              font: { size: 9 },
-              backdropColor: "transparent",
-            },
-            pointLabels: {
-              font: { size: 10 },
-              padding: 6,
-            },
-            grid: { color: "rgba(0,0,0,0.08)" },
-            angleLines: { color: "rgba(0,0,0,0.08)" },
-          },
-        },
-      },
-    });
-    chartInstances.push(chart);
   }
 
   const MACRO_COLORS = {
@@ -455,13 +245,6 @@
     });
   }
 
-  function renderFinanceFuelBars(hostEl, monthly, monthLabel) {
-    renderFinanceMonthlyBars(hostEl, monthly, monthLabel, {
-      barColor: "#c45c1a",
-      trendColor: "#c45c1a",
-    });
-  }
-
   function renderFinanceAssetsBars(hostEl, monthly, monthLabel) {
     const bars = (monthly || []).map((m) => ({
       month: m.month,
@@ -538,14 +321,10 @@
   }
 
   window.LifeCharts = {
-    renderSphereDonuts,
-    renderSportDonuts,
-    renderProductivityRadar,
     renderProductMacroDonut,
     renderFinanceBalanceBars,
     renderFinanceFoodTrend,
     renderFinanceIncomeBars,
-    renderFinanceFuelBars,
     renderFinanceAssetsBars,
     renderFinanceMonthlyBars,
     renderLedgerYearBars,

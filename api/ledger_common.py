@@ -52,13 +52,6 @@ def suggest_mortgage_allocation_kind(
     return "payment"
 
 
-def mortgage_allocation_label(kind: str, *, custom_label: str | None = None) -> str | None:
-    preset = MORTGAGE_ALLOC_KIND_LABELS.get(kind)
-    if preset:
-        return preset
-    custom = str(custom_label or "").strip()
-    return custom or None
-
 CAR_SERVICE_SUB_BUCKET_RU = {
     "общее": "general",
     "кузов": "body",
@@ -310,18 +303,6 @@ def load_assets(conn: psycopg.Connection, *, active_only: bool = True) -> list[d
         sql += " WHERE is_active = true"
     sql += " ORDER BY sort_order, id"
     return list(conn.execute(sql).fetchall())
-
-
-def asset_by_slug(conn: psycopg.Connection, slug: str) -> dict[str, Any] | None:
-    return conn.execute(
-        """
-        SELECT id, kind, slug, name, is_active, sort_order,
-               purchase_odometer_km, purchase_date, current_odometer_km, created_at, updated_at
-        FROM ledger_assets
-        WHERE slug = %s
-        """,
-        (slug.strip().lower(),),
-    ).fetchone()
 
 
 def get_asset(conn: psycopg.Connection, asset_id: int) -> dict[str, Any] | None:

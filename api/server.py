@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 import json
 import hmac
 import hashlib
@@ -18,7 +17,7 @@ import psycopg
 from dotenv import load_dotenv
 from fastapi import Body, FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -75,14 +74,11 @@ from diary_write import delete_diary_day, save_diary_day
 from ledger_read import (
     build_apartment_summary,
     build_car_consumables_summary,
-    build_car_reminders,
     build_car_service_summary,
     build_car_tech,
     build_ledger_inbox,
-    build_mortgage_progress,
     build_mortgage_schedule,
     get_loan_config,
-    get_mortgage_config,
     list_ledger_allocations,
     list_ledger_assets,
 )
@@ -93,7 +89,6 @@ from ledger_write import (
     dismiss_inbox_transaction,
     save_car_maintenance,
     save_loan_config,
-    save_mortgage_config,
     update_allocation,
     update_car_odometer,
     upsert_asset,
@@ -102,11 +97,8 @@ from ledger_write import (
 load_dotenv()
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "bot"))
-sys.path.insert(0, str(REPO_ROOT / "!bot_SQL"))
 
-from data_store import SheetsError  # noqa: E402
-from postgres_store import PostgresStore  # noqa: E402
+from postgres_store import PostgresStore, SheetsError
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
@@ -179,19 +171,7 @@ def _clear_session_cookie(response: Response) -> None:
 
 
 def _load_bot_token() -> str:
-    token = (os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN") or "").strip()
-    if token:
-        return token
-    env_sql = REPO_ROOT / "!bot_SQL" / ".env.sql"
-    if env_sql.is_file():
-        for line in env_sql.read_text(encoding="utf-8").splitlines():
-            raw = line.strip()
-            if not raw or raw.startswith("#") or "=" not in raw:
-                continue
-            key, value = raw.split("=", 1)
-            if key.strip() == "BOT_TOKEN":
-                return value.strip().strip("'").strip('"')
-    return ""
+    return (os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN") or "").strip()
 
 
 TELEGRAM_BOT_TOKEN = _load_bot_token()
@@ -327,12 +307,6 @@ def root_to_mini_app():
     from fastapi.responses import RedirectResponse
 
     return RedirectResponse(url="/mini-app/", status_code=302)
-
-
-@app.get("/index-sql.html")
-def dashboard():
-    """Legacy SQL-дашборд (за auth gate)."""
-    return FileResponse(REPO_ROOT / "index-sql.html")
 
 
 MINI_APP_DIR = REPO_ROOT / "mini-app"
@@ -1369,20 +1343,6 @@ def get_ledger_car_consumables(
     return JSONResponse(status_code=status, content=payload)
 
 
-@app.get("/ledger/car/reminders")
-def get_ledger_car_reminders(asset_id: int = Query(..., alias="assetId", ge=1)):
-    try:
-        with db_conn() as conn:
-            payload = build_car_reminders(conn, asset_id)
-    except psycopg.Error as exc:
-        return JSONResponse(
-            status_code=503,
-            content={"ok": False, "error": f"База недоступна: {exc}"},
-        )
-    status = 200 if payload.get("ok") else 404
-    return JSONResponse(status_code=status, content=payload)
-
-
 @app.get("/ledger/car/tech")
 def get_ledger_car_tech(asset_id: int = Query(..., alias="assetId", ge=1)):
     try:
@@ -1457,20 +1417,6 @@ async def post_ledger_car_mileage_year(
     return JSONResponse(status_code=status, content=result)
 
 
-@app.get("/ledger/mortgage/progress")
-def get_ledger_mortgage_progress(asset_id: int = Query(..., alias="assetId", ge=1)):
-    try:
-        with db_conn() as conn:
-            payload = build_mortgage_progress(conn, asset_id)
-    except psycopg.Error as exc:
-        return JSONResponse(
-            status_code=503,
-            content={"ok": False, "error": f"База недоступна: {exc}"},
-        )
-    status = 200 if payload.get("ok") else 404
-    return JSONResponse(status_code=status, content=payload)
-
-
 @app.get("/ledger/mortgage/schedule")
 def get_ledger_mortgage_schedule(asset_id: int = Query(..., alias="assetId", ge=1)):
     try:
@@ -1483,39 +1429,6 @@ def get_ledger_mortgage_schedule(asset_id: int = Query(..., alias="assetId", ge=
         )
     status = 200 if payload.get("ok") else 404
     return JSONResponse(status_code=status, content=payload)
-
-
-@app.get("/ledger/mortgage/config")
-def get_ledger_mortgage_config(asset_id: int = Query(..., alias="assetId", ge=1)):
-    try:
-        with db_conn() as conn:
-            payload = get_mortgage_config(conn, asset_id)
-    except psycopg.Error as exc:
-        return JSONResponse(
-            status_code=503,
-            content={"ok": False, "error": f"База недоступна: {exc}"},
-        )
-    status = 200 if payload.get("ok") else 404
-    return JSONResponse(status_code=status, content=payload)
-
-
-@app.put("/ledger/mortgage/config")
-def put_ledger_mortgage_config(
-    asset_id: int = Query(..., alias="assetId", ge=1),
-    payload: dict = Body(...),
-):
-    try:
-        with db_conn() as conn:
-            result = save_mortgage_config(conn, asset_id, payload)
-            if result.get("ok"):
-                conn.commit()
-    except psycopg.Error as exc:
-        return JSONResponse(
-            status_code=503,
-            content={"ok": False, "error": f"База недоступна: {exc}"},
-        )
-    status = 200 if result.get("ok") else 400
-    return JSONResponse(status_code=status, content=result)
 
 
 @app.get("/ledger/loan/config")

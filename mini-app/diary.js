@@ -829,10 +829,6 @@
     return monthKeysBetween(isoFromDate(start), todayIso());
   }
 
-  function hasDotStripCache() {
-    return dotStripMonthKeys().every((mk) => monthCaches.has(mk));
-  }
-
   function homeCacheMonthKeys() {
     const keys = new Set(dotStripMonthKeys());
     keys.add(todayIso().slice(0, 7));
@@ -996,9 +992,8 @@
     diary.calYear = d.getFullYear();
     diary.calMonth = d.getMonth();
     diary.selectedDateIso = todayIso();
-    setScreen("diaryCalendar");
     await ensureMonthCaches(adjacentMonthKeys(diary.calYear, diary.calMonth));
-    renderCalendar();
+    setScreen("diaryCalendar");
   }
 
   function isoWeekNumber(d) {

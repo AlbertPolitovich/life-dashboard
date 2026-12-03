@@ -2,16 +2,10 @@
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import psycopg
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "bot"))
-
-from spheres import SPHERES  # noqa: E402
-from sport_fields import SPORT_FIELD_BY_COL  # noqa: E402
+from spheres import SPHERES
+from sport_fields import SPORT_FIELD_BY_COL
 
 
 def build_day_payload(conn: psycopg.Connection, day_iso: str) -> dict:

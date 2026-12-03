@@ -922,49 +922,6 @@ def build_car_consumables_summary(
     }
 
 
-def build_car_reminders(conn: psycopg.Connection, asset_id: int) -> dict[str, Any]:
-    asset = get_asset(conn, asset_id)
-    if not asset or asset["kind"] != "car":
-        return {"ok": False, "error": "Объект не найден или не автомобиль"}
-
-    rows = conn.execute(
-        """
-        SELECT *
-        FROM ledger_maintenance_events
-        WHERE asset_id = %s
-        ORDER BY done_date DESC, id DESC
-        """,
-        (asset_id,),
-    ).fetchall()
-
-    current_km = asset.get("current_odometer_km")
-    events = [maintenance_to_api(r, asset) for r in rows]
-    upcoming = []
-    for row in rows:
-        next_km = row.get("next_odometer_km")
-        if next_km is None:
-            continue
-        remaining = None
-        if current_km is not None:
-            remaining = int(next_km) - int(current_km)
-        upcoming.append(
-            {
-                "kind": row["kind"],
-                "label": row["label"],
-                "nextOdometerKm": next_km,
-                "remainingKm": remaining,
-                "lastDoneDate": row["done_date"].isoformat(),
-            }
-        )
-
-    return {
-        "ok": True,
-        "asset": asset_to_api(asset),
-        "events": events,
-        "upcoming": upcoming,
-    }
-
-
 def build_car_tech(conn: psycopg.Connection, asset_id: int) -> dict[str, Any]:
     asset = get_asset(conn, asset_id)
     if not asset or asset["kind"] != "car":
@@ -1052,7 +1009,3 @@ def get_loan_config(conn: psycopg.Connection, asset_id: int) -> dict[str, Any]:
         "paidPrincipalHint": round_money(paid_loan["total"]) if paid_loan else 0.0,
         "metricsReady": False,
     }
-
-
-def get_mortgage_config(conn: psycopg.Connection, asset_id: int) -> dict[str, Any]:
-    return get_loan_config(conn, asset_id)
