@@ -922,37 +922,14 @@
   }
 
   function kvartplataView(summary) {
-    const hidden = (led.detailAllocations || []).filter(isHiddenKvartplata);
     const allocations = (led.detailAllocations || []).filter(
       (a) => a.bucket === "kvartplata" && !isHiddenKvartplata(a)
     );
-    if (!hidden.length) {
-      return {
-        monthly: summary?.kvartplataMonthly || [],
-        stats: summary?.kvartplataStats || {},
-        allocations,
-      };
-    }
-    const cut = {};
-    hidden.forEach((a) => {
-      const ym = String(a.txDate).slice(0, 7);
-      cut[ym] = (cut[ym] || 0) + (Number(a.amount) || 0);
-    });
-    const monthly = (summary?.kvartplataMonthly || [])
-      .map((m) => ({ ...m, total: Math.max(0, (Number(m.total) || 0) - (cut[m.yearMonth] || 0)) }))
-      .filter((m) => m.total > 0.5);
-    const amounts = monthly.map((m) => m.total).sort((x, y) => x - y);
-    const total = amounts.reduce((acc, v) => acc + v, 0);
-    const mid = Math.floor(amounts.length / 2);
-    const stats = amounts.length
-      ? {
-          total,
-          count: amounts.length,
-          avg: total / amounts.length,
-          median: amounts.length % 2 ? amounts[mid] : (amounts[mid - 1] + amounts[mid]) / 2,
-        }
-      : { total: 0, avg: null, median: null, count: 0 };
-    return { monthly, stats, allocations };
+    return {
+      monthly: summary?.kvartplataMonthly || [],
+      stats: summary?.kvartplataStats || {},
+      allocations,
+    };
   }
 
   function renderKvartplataBlock(monthly, stats, chartId) {
