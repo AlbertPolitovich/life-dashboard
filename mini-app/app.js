@@ -317,41 +317,46 @@ function isLedgerScreen(screen) {
 const SPORT_BLOCKS = [
   {
     id: "warmup",
+    rowLabel: "Разминка",
     title: "разминка",
     fields: [{ col: 10, label: "Разминка (мин)" }],
   },
   {
     id: "stretching",
+    rowLabel: "Растяжка",
     title: "растяжка",
     fields: [{ col: 11, label: "Растяжка (мин)" }],
   },
   {
     id: "cycling",
+    rowLabel: "Вело",
     title: "вело",
     fields: [
       { col: 19, label: "Cycling (км)" },
       { col: 20, label: "Cycling (мин)" },
-      { col: 21, label: "Wt" },
-      { col: 22, label: "HR cycling" },
+      { col: 21, label: "Wt", hidden: true },
+      { col: 22, label: "HR cycling", hidden: true },
     ],
   },
   {
     id: "workout",
+    rowLabel: "Workout",
     title: "воркаут",
     fields: [
       { col: 14, label: "Workout (мин)" },
-      { col: 12, label: "Pull ups" },
-      { col: 13, label: "Push ups" },
+      { col: 12, label: "Pull ups", hidden: true },
+      { col: 13, label: "Push ups", hidden: true },
     ],
   },
   {
     id: "running",
+    rowLabel: "Бег",
     title: "бег",
     fields: [
       { col: 15, label: "Бег (км)" },
       { col: 16, label: "Бег (мин)" },
-      { col: 17, label: "Pace" },
-      { col: 18, label: "HR run" },
+      { col: 17, label: "Pace", hidden: true },
+      { col: 18, label: "HR run", hidden: true },
     ],
   },
 ];
@@ -404,6 +409,19 @@ function readKpiSportMetricIndex() {
     /* ignore */
   }
   return 0;
+}
+
+const SPORT_HIDE_RUN_KEY = "lifeDashboard.sportHideRun";
+const SPORT_RUN_COLS = new Set([15, 16, 17, 18]);
+
+/** Бег нужен только летом: по умолчанию скрыт, пока пользователь не включил явно. */
+function readSportHideRun() {
+  try {
+    if (localStorage.getItem(SPORT_HIDE_RUN_KEY) === "0") return false;
+  } catch {
+    /* ignore */
+  }
+  return true;
 }
 
 /** 3-я KPI-карточка на home: Вчера → Неделя → Месяц. */
@@ -509,6 +527,8 @@ const state = {
   productivityPeriod: "week",
   productivityDetailMonthKey: null,
   sportPeriod: "week",
+  sportHideRun: readSportHideRun(),
+  sportView: null,
   sportDetailMonthKey: null,
   sportStats: null,
   productivityStats: null,
@@ -681,8 +701,6 @@ const els = {
   nutritionSheetSubmit: document.getElementById("nutritionSheetSubmit"),
   flowDetailProductivity: document.getElementById("flowDetailProductivity"),
   productivityStrip: document.getElementById("productivityStrip"),
-  productivityRadarBlock: document.getElementById("productivityRadarBlock"),
-  productivityRadarChart: document.getElementById("productivityRadarChart"),
   productivityDetailBlocks: document.getElementById("productivityDetailBlocks"),
   flowDetailSport: document.getElementById("flowDetailSport"),
   sportStrip: document.getElementById("sportStrip"),
@@ -1009,7 +1027,42 @@ async function apiGet(path, params, fetchOpts = {}) {
   return data;
 }
 
+const DAY_CACHE_TTL_MS = 90_000;
+const dayCache = new Map();
+
+/** /day с коротким кэшем: недели и месяцы Спорта/Продуктивности не дёргают API повторно. */
+function fetchDayCached(iso) {
+  const hit = dayCache.get(iso);
+  if (hit && Date.now() - hit.ts < DAY_CACHE_TTL_MS) return hit.promise;
+  const promise = apiGet("/day", { date: iso }).then(
+    (d) => {
+      if (!d?.ok) dayCache.delete(iso);
+      return d;
+    },
+    (err) => {
+      dayCache.delete(iso);
+      throw err;
+    }
+  );
+  dayCache.set(iso, { ts: Date.now(), promise });
+  return promise;
+}
+
+async function mapPool(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const k = next++;
+      out[k] = await fn(items[k], k);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 async function apiPost(body) {
+  dayCache.clear();
   const res = await apiFetch(apiUrl("/write"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -5005,7 +5058,7 @@ function formatSportDetailValue(row) {
   return n % 1 === 0 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
 }
 
-function renderSportDetailBarRow(row, blockColor) {
+function renderSportDetailBarRow(row) {
   const label = row.displayLabel || row.label || "—";
   const factStr = formatSportDetailValue(row);
   const goal = Number(row.goal) || 0;
@@ -5020,20 +5073,27 @@ function renderSportDetailBarRow(row, blockColor) {
       </div>`;
   }
 
-  const pct = Math.min(100, Math.max(0, Number(row.progress) || 0));
+  const rawPct = Math.max(0, Math.round((Number(row.fact) / goal) * 100) || 0);
+  const barPct = Math.min(100, rawPct);
+  const color = heatPctColor(rawPct);
   const goalStr = formatSportDetailValue({ ...row, fact: goal });
+  const overBy = Number(row.fact) - goal;
+  const over =
+    overBy > 0
+      ? ` · +${formatSportDetailValue({ ...row, fact: overBy })}${row.unit ? ` ${row.unit}` : ""}`
+      : "";
   return `
     <div class="sport-metric__row">
       <span class="sport-metric__name">${escapeHtml(label)}</span>
       <div class="sport-metric__bar-wrap">
-        <div class="finance-plan-row__bars" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(label)}">
+        <div class="finance-plan-row__bars" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(label)}">
           <div class="finance-plan-row__plan" style="width:100%"></div>
-          <div class="finance-plan-row__fact" style="width:${pct}%;background:${blockColor}"></div>
+          <div class="finance-plan-row__fact" style="width:${barPct}%;background:${color}"></div>
         </div>
       </div>
       <div class="sport-metric__pct">
-        <span class="sport-metric__pct-val">${pct}%</span>
-        <span class="sport-metric__pct-sub">${escapeHtml(factStr)} / ${escapeHtml(goalStr)}${escapeHtml(unit)}</span>
+        <span class="sport-metric__pct-val" style="color:${color}">${rawPct}%</span>
+        <span class="sport-metric__pct-sub">${escapeHtml(factStr)} / ${escapeHtml(goalStr)}${escapeHtml(unit)}${escapeHtml(over)}</span>
       </div>
     </div>`;
 }
@@ -5044,13 +5104,17 @@ function sportDetailPayload(data) {
     sport: data.sport,
     sportByType: data.sportByType,
     weekLabel: data.weekLabel,
+    weekStart: data.weekStart,
     daysOverlap: data.daysOverlap,
     sportDays: data.sportDays,
   };
 }
 
-function renderSportDetailBlocks(hostEl, payload) {
-  if (!hostEl) return;
+function sportRowHidden(row) {
+  return state.sportHideRun && SPORT_RUN_COLS.has(Number(row.col));
+}
+
+function renderSportMonthBlocks(hostEl, payload) {
   const blocks = payload?.sportByType?.blocks;
   if (!Array.isArray(blocks) || !blocks.length) {
     hostEl.innerHTML = '<p class="donut-fallback">Нет данных по спорту</p>';
@@ -5058,15 +5122,341 @@ function renderSportDetailBlocks(hostEl, payload) {
   }
 
   hostEl.innerHTML = blocks
+    .filter((block) => !(state.sportHideRun && block.id === "running"))
     .map((block) => {
       const accent = sportBlockColor(block.id);
+      const rows = (block.rows || []).filter((row) => !sportRowHidden(row));
+      if (!rows.length) return "";
       return `
       <section class="sport-metric" data-sport-block="${escapeHtml(block.id || "")}" style="--sport-accent:${accent}">
         <p class="section-counter">${escapeHtml(block.title || "")}</p>
-        ${(block.rows || []).map((row) => renderSportDetailBarRow(row, accent)).join("")}
+        ${rows.map((row) => renderSportDetailBarRow(row)).join("")}
       </section>`;
     })
     .join("");
+}
+
+const SPORT_HEAT_ROWS = [
+  { col: 10, label: "Разминка", minIdx: 0 },
+  { col: 11, label: "Растяжка", minIdx: 1 },
+  { col: 14, label: "Workout", minIdx: 2 },
+  { col: 16, label: "Бег", minIdx: 3, run: true },
+  { col: 20, label: "Вело", minIdx: 4 },
+];
+
+const SPORT_KM_ROWS = [
+  { col: 15, label: "Бег, км", run: true },
+  { col: 19, label: "Вело, км" },
+];
+
+function parseSportValue(v) {
+  const n = Number(String(v ?? "").replace(",", ".").trim());
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** День считается заполненным, если за него есть рутина или спорт (форма сохраняет оба). */
+async function loadSportDays(startIso, count) {
+  const today = todayIso();
+  const dates = Array.from({ length: count }, (_, i) => shiftIsoByDays(startIso, i));
+  return mapPool(dates, 8, async (iso) => {
+    const base = { iso, future: iso > today, today: iso === today, filled: false, cols: new Map() };
+    if (base.future) return base;
+    try {
+      const d = await fetchDayCached(iso);
+      if (!d?.ok) return { ...base, error: true };
+      const cols = new Map();
+      (Array.isArray(d.sport) ? d.sport : []).forEach((r) => {
+        cols.set(Number(r.col), parseSportValue(r.value));
+      });
+      const filled = !!(d.hasRoutine || d.hasSport);
+      return { ...base, cols, filled, unfilled: iso < today && !filled };
+    } catch {
+      return { ...base, error: true };
+    }
+  });
+}
+
+function formatSportKm(n) {
+  const r = Math.round(n * 10) / 10;
+  return (r % 1 === 0 ? String(r) : r.toFixed(1)).replace(".", ",");
+}
+
+function sportDayHasVisible(day) {
+  for (const [col, val] of day.cols) {
+    if (val > 0 && !(state.sportHideRun && SPORT_RUN_COLS.has(col))) return true;
+  }
+  return false;
+}
+
+function sportDayMinutes(day) {
+  return SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run)).reduce(
+    (sum, r) => sum + (day.cols.get(r.col) || 0),
+    0
+  );
+}
+
+/** Минуты одного вида за день: 4 ступени синей шкалы. */
+function sportCellStep(v) {
+  if (v >= 60) return 3;
+  if (v >= 40) return 2;
+  if (v >= 20) return 1;
+  return 0;
+}
+
+/** Сумма минут за день: 4 ступени тёплой шкалы. */
+function sportTotalStep(v) {
+  if (v >= 90) return 3;
+  if (v >= 60) return 2;
+  if (v >= 30) return 1;
+  return 0;
+}
+
+const SPORT_LEGEND_CELL = `
+  <div class="sport-legend">
+    <span class="sport-legend__t">В клетке, мин</span>
+    <span><i class="sport-lg sport-lg--s0"></i>1–19</span>
+    <span><i class="sport-lg sport-lg--s1"></i>20–39</span>
+    <span><i class="sport-lg sport-lg--s2"></i>40–59</span>
+    <span><i class="sport-lg sport-lg--s3"></i>60+</span>
+  </div>`;
+
+const SPORT_LEGEND_TOTAL = `
+  <div class="sport-legend">
+    <span class="sport-legend__t">Спорт за день, мин</span>
+    <span><i class="sport-lg sport-lg--t0"></i>&lt;30</span>
+    <span><i class="sport-lg sport-lg--t1"></i>30–59</span>
+    <span><i class="sport-lg sport-lg--t2"></i>60–89</span>
+    <span><i class="sport-lg sport-lg--t3"></i>90+</span>
+  </div>`;
+
+const SPORT_LEGEND_NA = `
+  <div class="sport-legend">
+    <span><i class="sport-lg sport-lg--na"></i>день прошёл, не заполнен</span>
+  </div>`;
+
+function sportWeekHeadHtml(days) {
+  return days
+    .map((d, i) => `<span class="sport-heat__col"><span>${HEAT_WEEKDAYS[i]}</span><span>${Number(d.iso.slice(8, 10))}</span></span>`)
+    .join("");
+}
+
+function renderSportHeatmap(hostEl, payload, days) {
+  const minCols = Array.isArray(payload?.sport?.byMinColumn) ? payload.sport.byMinColumn : [];
+  const rows = SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run));
+  const head = sportWeekHeadHtml(days);
+
+  const rowHtml = rows
+    .map((r) => {
+      const cells = days
+        .map((d) => {
+          const v = d.cols.get(r.col) || 0;
+          if (v > 0) {
+            return `<span class="sport-heat__cell sport-heat__cell--s${sportCellStep(v)}" title="${Math.round(v)} мин">${Math.round(v)}</span>`;
+          }
+          if (d.unfilled) return '<span class="sport-heat__cell sport-heat__cell--na" title="день не заполнен"></span>';
+          return '<span class="sport-heat__cell"></span>';
+        })
+        .join("");
+      const mc = minCols[r.minIdx];
+      const goal = Number(mc?.goalPart) || 0;
+      const fact = mc ? Number(mc.minutes) || 0 : days.reduce((sum, d) => sum + (d.cols.get(r.col) || 0), 0);
+      const pct = goal > 0 ? Math.round((fact / goal) * 100) : null;
+      const totalHtml =
+        pct == null
+          ? `<span class="sport-heat__total" style="color:var(--hint)" title="цели нет">${Math.round(fact)}</span>`
+          : `<span class="sport-heat__total" style="color:${heatPctColor(pct)}" title="${Math.round(fact)} / ${Math.round(goal)} мин${fact > goal ? `, +${Math.round(fact - goal)} сверх цели` : ""}">${pct}%</span>`;
+      return `<span class="sport-heat__name">${escapeHtml(r.label)}</span>${cells}${totalHtml}`;
+    })
+    .join("");
+
+  const kmRows = SPORT_KM_ROWS.filter((r) => !(state.sportHideRun && r.run));
+  const kmHtml = kmRows
+    .map((r) => {
+      let sum = 0;
+      const cells = days
+        .map((d) => {
+          const v = d.cols.get(r.col) || 0;
+          sum += v;
+          return v > 0
+            ? `<span class="sport-heat__km">${formatSportKm(v)}</span>`
+            : '<span class="sport-heat__km sport-heat__km--none">·</span>';
+        })
+        .join("");
+      const tc = payload?.sportByType?.byTypeColumn?.find((c) => /run|бег/i.test(c.label || "") === !!r.run);
+      const goal = Number(tc?.goal) || 0;
+      const totalColor = goal > 0 ? heatPctColor((sum / goal) * 100) : "var(--hint)";
+      return `<span class="sport-heat__name">${escapeHtml(r.label)}</span>${cells}<span class="sport-heat__total" style="color:${totalColor}">${formatSportKm(sum)}</span>`;
+    })
+    .join("");
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Как шла неделя (минуты)</p>
+      <div class="sport-heat">
+        <span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>нед.</span></span>
+        ${rowHtml}
+      </div>
+      ${SPORT_LEGEND_CELL}
+      ${SPORT_LEGEND_NA}
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Километры по дням</p>
+      <div class="sport-heat sport-heat--km">
+        <span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>нед.</span></span>
+        ${kmHtml}
+      </div>
+    </section>`;
+}
+
+function monthBuckets(days) {
+  const buckets = [];
+  days.forEach((d) => {
+    const dow = (new Date(`${d.iso}T00:00:00`).getDay() + 6) % 7;
+    if (!buckets.length || dow === 0) buckets.push({ days: [] });
+    buckets[buckets.length - 1].days.push(d);
+  });
+  const today = todayIso();
+  buckets.forEach((bk) => {
+    const first = Number(bk.days[0].iso.slice(8, 10));
+    const last = Number(bk.days[bk.days.length - 1].iso.slice(8, 10));
+    bk.label = first === last ? String(first) : `${first}–${last}`;
+    bk.elapsed = bk.days.filter((d) => d.iso <= today).length;
+  });
+  return buckets;
+}
+
+/** Календарная сетка месяца (Пн–Вс по строкам). cellFn(day) -> { cls, inner, title }. */
+function monthCalendarHtml(days, cellFn) {
+  const dow0 = (new Date(`${days[0].iso}T00:00:00`).getDay() + 6) % 7;
+  const head = HEAT_WEEKDAYS.map((w) => `<span class="mcal__wd">${w}</span>`).join("");
+  const blanks = Array.from({ length: dow0 }, () => '<span class="mcal__blank"></span>').join("");
+  const cells = days
+    .map((d) => {
+      const c = cellFn(d);
+      const todayCls = d.today ? " mcal__cell--today" : "";
+      return `<span class="mcal__cell ${c.cls || ""}${todayCls}"${c.title ? ` title="${escapeAttr(c.title)}"` : ""}><span class="mcal__d">${Number(d.iso.slice(8, 10))}</span><span class="mcal__v">${c.inner || ""}</span></span>`;
+    })
+    .join("");
+  return `<div class="mcal">${head}${blanks}${cells}</div>`;
+}
+
+const BUCKET_LEGEND = `
+  <div class="sport-legend">
+    <span class="sport-legend__t">% от цели недели</span>
+    <span><i class="sport-lg bh-lg--lo"></i>&lt;50</span>
+    <span><i class="sport-lg bh-lg--mid"></i>50–99</span>
+    <span><i class="sport-lg bh-lg--hi"></i>100+</span>
+  </div>`;
+
+/** Тепловая карта «строки × недели месяца»; цвет = % от пропорциональной цели недели. */
+function bucketHeatHtml(buckets, rows, dim) {
+  const n = buckets.length;
+  const cols = `grid-template-columns:minmax(54px,1fr) repeat(${n},${n > 5 ? 32 : 36}px) 40px`;
+  const head = buckets
+    .map((bk) => `<span class="sport-heat__col sport-heat__col--wk">${bk.label}</span>`)
+    .join("");
+  const body = rows
+    .map((r) => {
+      const cells = buckets
+        .map((bk, i) => {
+          if (!bk.elapsed) return '<span class="bh-cell bh-cell--future">—</span>';
+          const v = r.vals[i] || 0;
+          if (v <= 0) return '<span class="bh-cell"></span>';
+          const goalPart = r.goal > 0 ? (r.goal * bk.elapsed) / dim : 0;
+          const pct = goalPart > 0 ? (v / goalPart) * 100 : null;
+          const cls = pct == null ? "bh-cell--neutral" : pct >= 100 ? "bh-cell--hi" : pct >= 50 ? "bh-cell--mid" : "bh-cell--lo";
+          const title = pct == null ? "" : ` title="${Math.round(pct)}% от цели недели"`;
+          return `<span class="bh-cell ${cls}"${title}>${r.fmt ? r.fmt(v) : Math.round(v)}</span>`;
+        })
+        .join("");
+      const pct = r.goal > 0 ? Math.round((r.fact / r.goal) * 100) : null;
+      const total =
+        pct == null
+          ? `<span class="sport-heat__total" style="color:var(--hint)">${r.fmt ? r.fmt(r.fact) : Math.round(r.fact)}</span>`
+          : `<span class="sport-heat__total" style="color:${heatPctColor(pct)}" title="${r.fmt ? r.fmt(r.fact) : Math.round(r.fact)} / ${r.fmt ? r.fmt(r.goal) : Math.round(r.goal)}">${pct}%</span>`;
+      return `<span class="sport-heat__name">${escapeHtml(r.label)}</span>${cells}${total}`;
+    })
+    .join("");
+  return `<div class="sport-heat" style="${cols}"><span></span>${head}<span class="sport-heat__col sport-heat__col--total"><span>мес.</span></span>${body}</div>`;
+}
+
+function renderSportMonthHeat(hostEl, payload, days) {
+  const monthDays = days.length;
+  const minCols = Array.isArray(payload?.sport?.byMinColumn) ? payload.sport.byMinColumn : [];
+  const typeCols = payload?.sportByType?.byTypeColumn || [];
+  const buckets = monthBuckets(days);
+  const sumBucket = (bk, col) => bk.days.reduce((sum, d) => sum + (d.cols.get(col) || 0), 0);
+
+  const calendar = monthCalendarHtml(days, (d) => {
+    if (d.future) return { cls: "mcal__cell--future" };
+    if (d.error) return { cls: "mcal__cell--future", inner: "?" };
+    if (!sportDayHasVisible(d)) {
+      return d.unfilled ? { cls: "mcal__cell--na", title: "день не заполнен" } : { cls: "", inner: "" };
+    }
+    const m = Math.round(sportDayMinutes(d));
+    return { cls: `sport-tot--t${sportTotalStep(m)}`, inner: "", title: `${m} мин` };
+  });
+
+  const minRows = SPORT_HEAT_ROWS.filter((r) => !(state.sportHideRun && r.run)).map((r) => {
+    const mc = minCols[r.minIdx];
+    return {
+      label: r.label,
+      vals: buckets.map((bk) => sumBucket(bk, r.col)),
+      goal: Number(mc?.goalPart) || 0,
+      fact: mc ? Number(mc.minutes) || 0 : buckets.reduce((sum, bk) => sum + sumBucket(bk, r.col), 0),
+    };
+  });
+  const kmRows = SPORT_KM_ROWS.filter((r) => !(state.sportHideRun && r.run)).map((r) => {
+    const tc = typeCols.find((c) => /run|бег/i.test(c.label || "") === !!r.run);
+    return {
+      label: r.label,
+      vals: buckets.map((bk) => sumBucket(bk, r.col)),
+      goal: Number(tc?.goal) || 0,
+      fact: tc ? Number(tc.fact) || 0 : buckets.reduce((sum, bk) => sum + sumBucket(bk, r.col), 0),
+      fmt: formatSportKm,
+    };
+  });
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Как шёл месяц (минуты за день)</p>
+      ${calendar}
+      ${SPORT_LEGEND_TOTAL}
+      ${SPORT_LEGEND_NA}
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">По видам и неделям (минуты)</p>
+      ${bucketHeatHtml(buckets, minRows, monthDays)}
+      ${BUCKET_LEGEND}
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Километры по неделям</p>
+      ${bucketHeatHtml(buckets, kmRows, monthDays)}
+    </section>`;
+}
+
+function sportViewIsCurrent(payload, period) {
+  return state.sportView?.payload === payload && state.sportPeriod === period;
+}
+
+async function renderSportDetailBlocks(hostEl, payload, period) {
+  if (!hostEl) return;
+  const isWeek = period === "week";
+  const start = isWeek ? payload?.weekStart : payload?.monthKey ? `${payload.monthKey}-01` : null;
+  if (!start) {
+    renderSportMonthBlocks(hostEl, payload);
+    return;
+  }
+  const count = isWeek ? 7 : new Date(Number(start.slice(0, 4)), Number(start.slice(5, 7)), 0).getDate();
+  hostEl.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
+  const days = await loadSportDays(start, count);
+  if (!sportViewIsCurrent(payload, period)) return;
+  if (days.every((d) => d.error)) {
+    renderSportMonthBlocks(hostEl, payload);
+    return;
+  }
+  if (isWeek) renderSportHeatmap(hostEl, payload, days);
+  else renderSportMonthHeat(hostEl, payload, days);
 }
 
 function detailStripSwipeHint(period) {
@@ -5127,7 +5517,13 @@ function renderSportProgressStrip(el, payload, period) {
   renderDetailSwipeStrip(el, {
     title,
     pct,
-    subLabel: isWeek ? `неделя · ${payload.sportDays || payload.daysOverlap || 7} дн.` : "спорт",
+    subLabel: isWeek
+      ? state.sportHideRun
+        ? "неделя · без бега"
+        : `неделя · ${payload.sportDays || payload.daysOverlap || 7} дн.`
+      : state.sportHideRun
+        ? "спорт · без бега"
+        : "спорт",
     factLabel: `${total} / ${goalR} мин`,
     remainLabel: remain > 0 ? `ост. ${remain} мин` : "цель выполнена",
     period,
@@ -5140,47 +5536,253 @@ function productivityDetailPayload(data, rows) {
   return {
     rows,
     weekLabel: data.weekLabel,
+    weekStart: data.weekStart,
     daysOverlap: data.daysOverlap,
+    routineSummary: data.routineSummary || null,
     stats,
   };
 }
 
-function renderProductivityRadarSection(rows) {
-  const block = els.productivityRadarBlock;
-  const canvas = els.productivityRadarChart;
-  if (!block || !canvas) return;
-  if (!Array.isArray(rows) || !rows.length) {
-    setElHidden(block, true);
-    return;
-  }
-  setElHidden(block, false);
-  renderProductivityRadar(canvas, rows);
+const HEAT_WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+
+function heatPctColor(pct) {
+  if (pct >= 100) return "var(--green)";
+  if (pct >= 50) return "var(--yellow)";
+  return "var(--red)";
 }
 
-function renderProductivityDetailBlocks(hostEl, rows) {
+function heatDayColor(n) {
+  if (n >= 5) return "var(--green)";
+  if (n >= 3) return "var(--yellow)";
+  return "var(--red)";
+}
+
+async function loadProductivityDays(startIso, count) {
+  const today = todayIso();
+  const dates = Array.from({ length: count }, (_, i) => shiftIsoByDays(startIso, i));
+  return mapPool(dates, 8, async (iso) => {
+    const base = { iso, future: iso > today, today: iso === today, filled: false, values: [] };
+    if (base.future) return base;
+    try {
+      const d = await fetchDayCached(iso);
+      if (!d?.ok) return { ...base, error: true };
+      const values = Array.isArray(d.routine) ? d.routine.map((r) => r.value) : [];
+      const filled = !!(d.hasRoutine || d.hasSport);
+      return { ...base, filled, values, unfilled: iso < today && !filled };
+    } catch {
+      return { ...base, error: true };
+    }
+  });
+}
+
+function renderProductivityFillCard(summary, daysTotal, daysElapsed) {
+  if (!summary || !Number.isFinite(Number(summary.savedDays))) return "";
+  const saved = Number(summary.savedDays) || 0;
+  const done = Number(summary.done) || 0;
+  const total = Number(summary.total) || 0;
+  const perDay = saved > 0 ? (done / saved).toFixed(1).replace(".", ",") : null;
+  const denom = daysElapsed != null && daysElapsed > 0 ? daysElapsed : daysTotal;
+  return `
+    <section class="prod-fill">
+      <div class="prod-fill__head">
+        <span class="prod-fill__title">Заполнено</span>
+        <span class="prod-fill__main">${saved} из ${denom} дн.</span>
+      </div>
+      <div class="prod-fill__sub">
+        <span>${saved > 0 ? `отмечено ${done} из ${total} возможных (${Number(summary.pct) || 0}%)` : "нет данных"}</span>
+        ${perDay ? `<span>~${perDay} в день</span>` : ""}
+      </div>
+    </section>`;
+}
+
+function renderProductivityHeatmap(hostEl, payload, days) {
+  const rows = payload.rows;
+  const cols = days.map((d, i) => {
+    const day = Number(d.iso.slice(8, 10));
+    return `<span class="prod-heat__col"><span>${HEAT_WEEKDAYS[i]}</span><span>${day}</span></span>`;
+  });
+
+  const rowHtml = rows
+    .map((r, si) => {
+      const cells = days
+        .map((d) => {
+          if (!d.filled) {
+            return d.unfilled
+              ? '<span class="prod-heat__cell prod-heat__cell--na" title="день не заполнен"></span>'
+              : '<span class="prod-heat__cell"></span>';
+          }
+          return Number(d.values[si]) === 1
+            ? '<span class="prod-heat__cell prod-heat__cell--on" title="сделано">✓</span>'
+            : '<span class="prod-heat__cell" title="не сделано"></span>';
+        })
+        .join("");
+      const goal = Number(r.goal) || 0;
+      const fact = Number(r.fact) || 0;
+      const color = goal > 0 ? heatPctColor((fact / goal) * 100) : "var(--hint)";
+      const over = goal > 0 && fact > goal ? ` title="+${fact - goal} сверх цели"` : "";
+      return `
+        <span class="prod-heat__name">${escapeHtml(r.sphere || r.label || "—")}</span>
+        ${cells}
+        <span class="prod-heat__total" style="color:${color}"${over}>${fact}/${goal}</span>`;
+    })
+    .join("");
+
+  const dayTotals = days
+    .map((d) => {
+      if (!d.filled) return '<span class="prod-heat__day-n prod-heat__day-n--na">—</span>';
+      const n = d.values.filter((v) => Number(v) === 1).length;
+      return `<span class="prod-heat__day-n" style="color:${heatDayColor(n)}">${n}</span>`;
+    })
+    .join("");
+
+  const today = todayIso();
+  const elapsed = days.filter((d) => d.iso <= today).length;
+  const anyData = days.some((d) => d.filled);
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card">
+      <p class="radar-block__title">Как шла неделя</p>
+      <div class="prod-heat">
+        <span></span>${cols.join("")}<span class="prod-heat__col prod-heat__col--total"><span>факт/</span><span>цель</span></span>
+        ${rowHtml}
+        <span class="prod-heat__name prod-heat__name--foot">день N/8</span>${dayTotals}<span></span>
+      </div>
+      <div class="prod-heat__legend">
+        <span><i class="prod-heat__lg prod-heat__lg--on"></i>сделано</span>
+        <span><i class="prod-heat__lg"></i>не сделано</span>
+        <span><i class="prod-heat__lg prod-heat__lg--na"></i>день не заполнен</span>
+      </div>
+      ${anyData ? "" : '<p class="donut-fallback">Нет данных по дням</p>'}
+    </section>
+    ${renderProductivityFillCard(payload.routineSummary, 7, elapsed)}`;
+}
+
+function renderProductivityMonthBlocks(hostEl, payload) {
+  const rows = payload.rows;
+  const rowHtml = rows
+    .map((r) => {
+      const goal = Number(r.goal) || 0;
+      const fact = Number(r.fact) || 0;
+      const label = escapeHtml(r.sphere || r.label || "—");
+      if (goal <= 0) {
+        return `
+          <div class="sport-metric__row sport-metric__row--stat">
+            <span class="sport-metric__name">${label}</span>
+            <span class="sport-metric__nums">${fact}</span>
+          </div>`;
+      }
+      const rawPct = Math.round((fact / goal) * 100);
+      const barPct = Math.min(100, rawPct);
+      const color = heatPctColor(rawPct);
+      const over = fact > goal ? ` · +${fact - goal}` : "";
+      return `
+        <div class="sport-metric__row">
+          <span class="sport-metric__name">${label}</span>
+          <div class="sport-metric__bar-wrap">
+            <div class="finance-plan-row__bars" role="progressbar" aria-valuenow="${barPct}" aria-valuemin="0" aria-valuemax="100" aria-label="${label}">
+              <div class="finance-plan-row__plan" style="width:100%"></div>
+              <div class="finance-plan-row__fact" style="width:${barPct}%;background:${color}"></div>
+            </div>
+          </div>
+          <div class="sport-metric__pct">
+            <span class="sport-metric__pct-val" style="color:${color}">${rawPct}%</span>
+            <span class="sport-metric__pct-sub">${fact} / ${goal}${over}</span>
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  const monthKey = state.productivityDetailMonthKey || state.monthKey;
+  const [y, m] = monthKey.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const today = todayIso();
+  const elapsed =
+    monthKey === today.slice(0, 7)
+      ? Number(today.slice(8, 10))
+      : monthKey < today.slice(0, 7)
+        ? daysInMonth
+        : 0;
+
+  hostEl.innerHTML = `
+    <section class="sport-metric sport-metric--plain">${rowHtml}</section>
+    ${renderProductivityFillCard(payload.routineSummary, daysInMonth, elapsed)}`;
+}
+
+function renderProductivityMonthHeat(hostEl, payload, days, monthKey) {
+  const rows = payload.rows;
+  const dim = days.length;
+  const buckets = monthBuckets(days);
+  const today = todayIso();
+
+  const calendar = monthCalendarHtml(days, (d) => {
+    if (d.future) return { cls: "mcal__cell--future" };
+    if (d.error) return { cls: "mcal__cell--future", inner: "?" };
+    if (!d.filled) return d.unfilled ? { cls: "mcal__cell--na", title: "день не заполнен" } : { cls: "" };
+    const n = d.values.filter((v) => Number(v) === 1).length;
+    const lvl = n === 0 ? "p0" : n <= 2 ? "p1" : n <= 4 ? "p2" : n <= 6 ? "p3" : "p4";
+    return { cls: `mcal__cell--${lvl}`, inner: String(n), title: `${n} из ${rows.length}` };
+  });
+
+  const heatRows = rows.map((r, si) => ({
+    label: r.sphere || r.label || "—",
+    vals: buckets.map((bk) => bk.days.filter((d) => d.filled && Number(d.values[si]) === 1).length),
+    goal: Number(r.goal) || 0,
+    fact: Number(r.fact) || 0,
+  }));
+
+  const elapsed = monthKey === today.slice(0, 7) ? Number(today.slice(8, 10)) : monthKey < today.slice(0, 7) ? dim : 0;
+
+  hostEl.innerHTML = `
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Как шёл месяц (сделано за день)</p>
+      ${calendar}
+      <div class="sport-legend">
+        <span><i class="sport-lg mcal-lg--p1"></i>1–2</span>
+        <span><i class="sport-lg mcal-lg--p2"></i>3–4</span>
+        <span><i class="sport-lg mcal-lg--p3"></i>5–6</span>
+        <span><i class="sport-lg mcal-lg--p4"></i>7–8</span>
+        <span><i class="sport-lg sport-lg--na"></i>день не заполнен</span>
+      </div>
+    </section>
+    <section class="prod-heat-card sport-heat-card">
+      <p class="radar-block__title">Сферы по неделям (дней сделано)</p>
+      ${bucketHeatHtml(buckets, heatRows, dim)}
+      ${BUCKET_LEGEND}
+    </section>
+    ${renderProductivityFillCard(payload.routineSummary, dim, elapsed)}`;
+}
+
+async function renderProductivityDetailBlocks(hostEl, payload, period) {
   if (!hostEl) return;
+  const rows = payload?.rows;
   if (!Array.isArray(rows) || !rows.length) {
     hostEl.innerHTML = '<p class="donut-fallback">Нет данных по продуктивности</p>';
     return;
   }
-
-  hostEl.innerHTML = `
-    <section class="sport-metric sport-metric--plain">
-      ${rows
-        .map((r) =>
-          renderSportDetailBarRow(
-            {
-              displayLabel: r.sphere || r.label || "—",
-              fact: r.fact,
-              goal: r.goal,
-              progress: r.progress,
-              unit: "",
-            },
-            "var(--link)"
-          )
-        )
-        .join("")}
-    </section>`;
+  if (period === "month") {
+    const monthKey = state.productivityDetailMonthKey || state.monthKey;
+    const dim = new Date(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 0).getDate();
+    hostEl.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
+    const mDays = await loadProductivityDays(`${monthKey}-01`, dim);
+    if (state.productivityPeriod !== "month") return;
+    if (mDays.every((d) => d.error)) {
+      renderProductivityMonthBlocks(hostEl, payload);
+      return;
+    }
+    renderProductivityMonthHeat(hostEl, payload, mDays, monthKey);
+    return;
+  }
+  if (!payload.weekStart) {
+    renderProductivityMonthBlocks(hostEl, payload);
+    return;
+  }
+  const days = await loadProductivityDays(payload.weekStart, 7);
+  if (state.productivityPeriod !== "week") return;
+  if (days.every((d) => d.error)) {
+    renderProductivityMonthBlocks(hostEl, payload);
+    return;
+  }
+  renderProductivityHeatmap(hostEl, payload, days);
 }
 
 function renderProductivityProgressStrip(el, payload, period) {
@@ -5221,7 +5823,7 @@ function formatDateLine(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   const wd = WEEKDAY_SHORT[dt.getDay()];
-  const monthName = MONTH_NAMES[m - 1]?.toLowerCase() || "";
+  const monthName = MONTH_GENITIVE[m - 1] || "";
   return `${wd}, ${d} ${monthName}`;
 }
 
@@ -5290,44 +5892,45 @@ function applyTelegramSafeArea() {
   const tgChromeH = deviceTop + contentTop;
   root.style.setProperty(
     "--header-bar-h",
-    isFullscreen ? `${Math.max(72, tgChromeH)}px` : "60px"
+    isFullscreen ? `${Math.max(72, tgChromeH)}px` : "50px"
   );
 }
 
-function applyThemeFromTelegram() {
-  if (!tg?.themeParams) return;
-  const p = tg.themeParams;
+function applyBrandChrome() {
   const root = document.documentElement;
-  const map = {
-    bg_color: "--bg",
-    text_color: "--text",
-    hint_color: "--hint",
-    link_color: "--link",
-    button_color: "--btn",
-    button_text_color: "--btn-text",
-    secondary_bg_color: "--secondary",
-  };
-  for (const [key, cssVar] of Object.entries(map)) {
-    if (p[key]) root.style.setProperty(cssVar, p[key]);
-  }
+  root.style.setProperty("--bg", "#f2f4f7");
+  root.style.setProperty("--text", "#1a1a1a");
+  root.style.setProperty("--hint", "#6b7280");
+  root.style.setProperty("--link", "#3685bf");
+  root.style.setProperty("--btn", "#3685bf");
+  root.style.setProperty("--btn-text", "#ffffff");
+  root.style.setProperty("--secondary", "#e8ecf1");
+  root.style.setProperty("--chrome", "#f2f4f7");
+  root.style.setProperty("--card", "#ffffff");
+  root.style.setProperty("--border", "rgba(17, 19, 23, 0.1)");
+  root.style.setProperty("--track", "#e5e9f0");
+  root.style.setProperty("--header-bg", "#111317");
   const header = document.getElementById("appHeader");
-  if (header && p.button_color) {
-    header.style.background = p.button_color;
-  }
-  if (p.button_color && tg.setHeaderColor) {
+  if (header) header.style.background = "#111317";
+  if (tg?.setHeaderColor) {
     try {
-      tg.setHeaderColor(p.button_color);
+      tg.setHeaderColor("#111317");
     } catch {
       /* optional */
     }
   }
-  if (p.bg_color && tg.setBackgroundColor) {
+  if (tg?.setBackgroundColor) {
     try {
-      tg.setBackgroundColor(p.bg_color);
+      tg.setBackgroundColor("#f2f4f7");
     } catch {
       /* optional */
     }
   }
+}
+
+function applyThemeFromTelegram() {
+  /* Fixed tim710 light surfaces + graphite header — ignore TG theme remaps */
+  applyBrandChrome();
 }
 
 function syncTelegramBackButton() {
@@ -5497,6 +6100,10 @@ function setScreen(screen, opts = {}) {
   window.LifeDiary?.onScreenChange?.(screen, { homeFresh });
   updateCtaForScreen();
   syncTelegramBackButton();
+
+  if (screen !== prevScreen && !opts.preserveScroll && window.scrollY > 0) {
+    window.scrollTo(0, 0);
+  }
 
   if (screen === "home" && homeFresh) {
     state.monthKey = currentMonthKey();
@@ -5789,9 +6396,17 @@ function formatSportMetricSub(stats, unit) {
   return `${Math.round(stats.fact)} / ${Math.round(stats.goal)} мин`;
 }
 
+function visibleKpiSportMetrics() {
+  return state.sportHideRun
+    ? KPI_SPORT_METRICS.filter((m) => m.id !== "run-km")
+    : KPI_SPORT_METRICS;
+}
+
 function cycleKpiSportMetric(dir) {
-  const n = KPI_SPORT_METRICS.length;
-  state.kpiSportMetricIndex = (state.kpiSportMetricIndex + dir + n) % n;
+  const visible = visibleKpiSportMetrics();
+  const n = visible.length;
+  const cur = Math.max(0, visible.indexOf(KPI_SPORT_METRICS[state.kpiSportMetricIndex]));
+  state.kpiSportMetricIndex = KPI_SPORT_METRICS.indexOf(visible[(cur + dir + n) % n]);
   try {
     localStorage.setItem("lifeDashboard.kpiSportMetric", String(state.kpiSportMetricIndex));
   } catch {
@@ -5887,20 +6502,13 @@ const SWIPE_MIN_DX = 20;
 let pageScrollGestureLock = null;
 
 function onPageScrollLockTouchMove(ev) {
-  if (pageScrollGestureLock) ev.preventDefault();
+  if (pageScrollGestureLock && ev.cancelable) ev.preventDefault();
 }
 
 function lockPageScrollForGesture() {
   if (pageScrollGestureLock) return;
-  const y = window.scrollY || document.documentElement.scrollTop || 0;
-  pageScrollGestureLock = { y };
-  document.body.dataset.pageScrollLockY = String(y);
+  pageScrollGestureLock = true;
   document.body.classList.add("is-page-scroll-locked");
-  document.body.style.position = "fixed";
-  document.body.style.top = `-${y}px`;
-  document.body.style.left = "0";
-  document.body.style.right = "0";
-  document.body.style.width = "100%";
   document.addEventListener("touchmove", onPageScrollLockTouchMove, {
     passive: false,
     capture: true,
@@ -5911,19 +6519,9 @@ function unlockPageScrollForGesture() {
   if (!pageScrollGestureLock && !document.body.classList.contains("is-page-scroll-locked")) {
     return;
   }
-  const y = Number(
-    pageScrollGestureLock?.y ?? document.body.dataset.pageScrollLockY ?? 0
-  );
   document.body.classList.remove("is-page-scroll-locked");
-  document.body.style.position = "";
-  document.body.style.top = "";
-  document.body.style.left = "";
-  document.body.style.right = "";
-  document.body.style.width = "";
-  delete document.body.dataset.pageScrollLockY;
   document.removeEventListener("touchmove", onPageScrollLockTouchMove, true);
   pageScrollGestureLock = null;
-  window.scrollTo(0, y);
 }
 
 window.LifePageScrollLock = {
@@ -5940,12 +6538,21 @@ function bindKpiSwipe() {
   let tracking = false;
   let locked = false;
   let swipeKind = null;
+  let pointerId = null;
+
+  const detachDocListeners = () => {
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerup", onPointerUp);
+    document.removeEventListener("pointercancel", resetTracking);
+  };
 
   const resetTracking = () => {
     if (locked) unlockPageScrollForGesture();
+    detachDocListeners();
     tracking = false;
     locked = false;
     swipeKind = null;
+    pointerId = null;
   };
 
   const trySwipe = (clientX, clientY) => {
@@ -5960,6 +6567,27 @@ function bindKpiSwipe() {
     else if (kind === "routine") cycleKpiRoutinePeriod(dir);
   };
 
+  const onPointerMove = (ev) => {
+    if (!tracking || !swipeKind || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!locked) {
+      if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+        resetTracking();
+        return;
+      }
+      if (Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        lockPageScrollForGesture();
+        locked = true;
+      }
+    }
+    if (locked && ev.cancelable) ev.preventDefault();
+  };
+
+  const onPointerUp = (ev) => {
+    if (tracking && ev.pointerId === pointerId) trySwipe(ev.clientX, ev.clientY);
+  };
+
   els.kpiGrid.addEventListener("pointerdown", (ev) => {
     if (ev.target.closest("[data-sport-metric-swipe]")) swipeKind = "sport";
     else if (ev.target.closest("[data-routine-period-swipe]")) swipeKind = "routine";
@@ -5967,36 +6595,13 @@ function bindKpiSwipe() {
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
     tracking = true;
     locked = false;
+    pointerId = ev.pointerId;
     startX = ev.clientX;
     startY = ev.clientY;
+    document.addEventListener("pointermove", onPointerMove, { passive: false });
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", resetTracking);
   });
-
-  document.addEventListener(
-    "pointermove",
-    (ev) => {
-      if (!tracking || !swipeKind) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!locked) {
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-          resetTracking();
-          return;
-        }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-          lockPageScrollForGesture();
-          locked = true;
-        }
-      }
-      if (locked) ev.preventDefault();
-    },
-    { passive: false }
-  );
-
-  document.addEventListener("pointerup", (ev) => {
-    trySwipe(ev.clientX, ev.clientY);
-  });
-
-  document.addEventListener("pointercancel", resetTracking);
 }
 
 function bindDetailStripSwipe() {
@@ -6008,12 +6613,21 @@ function bindDetailStripSwipe() {
   let tracking = false;
   let locked = false;
   let activeStrip = null;
+  let pointerId = null;
+
+  const detachDocListeners = () => {
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerup", onPointerUp);
+    document.removeEventListener("pointercancel", resetTracking);
+  };
 
   const resetTracking = () => {
     if (locked) unlockPageScrollForGesture();
+    detachDocListeners();
     tracking = false;
     locked = false;
     activeStrip = null;
+    pointerId = null;
   };
 
   const trySwipe = async (clientX, clientY) => {
@@ -6047,6 +6661,27 @@ function bindDetailStripSwipe() {
     }
   };
 
+  const onPointerMove = (ev) => {
+    if (!tracking || !activeStrip || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!locked) {
+      if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+        resetTracking();
+        return;
+      }
+      if (Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        lockPageScrollForGesture();
+        locked = true;
+      }
+    }
+    if (locked && ev.cancelable) ev.preventDefault();
+  };
+
+  const onPointerUp = (ev) => {
+    if (tracking && ev.pointerId === pointerId) trySwipe(ev.clientX, ev.clientY);
+  };
+
   const onPointerDown = (ev) => {
     const strip = ev.currentTarget;
     if (!strip.classList.contains("progress-strip--swipe")) return;
@@ -6059,40 +6694,18 @@ function bindDetailStripSwipe() {
     tracking = true;
     locked = false;
     activeStrip = strip;
+    pointerId = ev.pointerId;
     startX = ev.clientX;
     startY = ev.clientY;
+    document.addEventListener("pointermove", onPointerMove, { passive: false });
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", resetTracking);
   };
 
   els.sportStrip?.addEventListener("pointerdown", onPointerDown);
   els.productivityStrip?.addEventListener("pointerdown", onPointerDown);
   // nutrition day-nav: tap hit zones only (no horizontal swipe — conflicts with meal DnD / TG)
   els.fillHistoryDayStrip?.addEventListener("pointerdown", onPointerDown);
-
-  document.addEventListener(
-    "pointermove",
-    (ev) => {
-      if (!tracking || !activeStrip) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!locked) {
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-          resetTracking();
-          return;
-        }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-          lockPageScrollForGesture();
-          locked = true;
-        }
-      }
-      if (locked) ev.preventDefault();
-    },
-    { passive: false }
-  );
-
-  document.addEventListener("pointerup", (ev) => {
-    if (tracking) trySwipe(ev.clientX, ev.clientY);
-  });
-  document.addEventListener("pointercancel", resetTracking);
 }
 
 function bindNutritionDayNav() {
@@ -6154,13 +6767,52 @@ function bindEdgeBackSwipe() {
   let locked = false;
   let pointerId = null;
 
+  const detachDocListeners = () => {
+    document.removeEventListener("pointermove", onPointerMove, true);
+    document.removeEventListener("pointerup", onPointerUp, true);
+    document.removeEventListener("pointercancel", resetEdgeBack, true);
+  };
+
   const resetEdgeBack = () => {
     if (locked) unlockPageScrollForGesture();
+    detachDocListeners();
     tracking = false;
     committed = false;
     locked = false;
     pointerId = null;
     document.body.classList.remove("edge-back-active");
+  };
+
+  const onPointerMove = (ev) => {
+    if (!tracking || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!committed) {
+      if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+        resetEdgeBack();
+        return;
+      }
+      if (dx >= EDGE_BACK_COMMIT_DX && dx > Math.abs(dy) * 1.5) {
+        committed = true;
+        locked = true;
+        document.body.classList.add("edge-back-active");
+        lockPageScrollForGesture();
+      }
+      return;
+    }
+    if (dx > 0 && ev.cancelable) ev.preventDefault();
+  };
+
+  const onPointerUp = (ev) => {
+    if (!tracking || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    const wasCommitted = committed;
+    resetEdgeBack();
+    if (!wasCommitted) return;
+    if (dx < EDGE_BACK_MIN_DX || dx <= Math.abs(dy)) return;
+    tg?.HapticFeedback?.impactOccurred?.("light");
+    navigateBack();
   };
 
   document.addEventListener(
@@ -6176,51 +6828,15 @@ function bindEdgeBackSwipe() {
       pointerId = ev.pointerId;
       startX = ev.clientX;
       startY = ev.clientY;
+      document.addEventListener("pointermove", onPointerMove, {
+        capture: true,
+        passive: false,
+      });
+      document.addEventListener("pointerup", onPointerUp, { capture: true });
+      document.addEventListener("pointercancel", resetEdgeBack, { capture: true });
     },
-    { capture: true }
+    { capture: true, passive: true }
   );
-
-  document.addEventListener(
-    "pointermove",
-    (ev) => {
-      if (!tracking || ev.pointerId !== pointerId) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!committed) {
-        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) {
-          resetEdgeBack();
-          return;
-        }
-        if (dx >= EDGE_BACK_COMMIT_DX && dx > Math.abs(dy)) {
-          committed = true;
-          locked = true;
-          document.body.classList.add("edge-back-active");
-          lockPageScrollForGesture();
-        }
-        return;
-      }
-      if (dx > 0) ev.preventDefault();
-    },
-    { capture: true, passive: false }
-  );
-
-  document.addEventListener(
-    "pointerup",
-    (ev) => {
-      if (!tracking || ev.pointerId !== pointerId) return;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      const wasCommitted = committed;
-      resetEdgeBack();
-      if (!wasCommitted) return;
-      if (dx < EDGE_BACK_MIN_DX || dx <= Math.abs(dy)) return;
-      tg?.HapticFeedback?.impactOccurred?.("light");
-      navigateBack();
-    },
-    { capture: true }
-  );
-
-  document.addEventListener("pointercancel", resetEdgeBack, { capture: true });
 }
 
 async function cycleProductivityWeek(dir) {
@@ -6291,9 +6907,17 @@ async function loadWeekProductivityForHome() {
 }
 
 function monthSportStats(sport) {
-  const goal = Number(sport?.goalTotalMinutes ?? sport?.goalMinutes) || 0;
-  const total = Number(sport?.totalMinutes) || 0;
+  let goal = Number(sport?.goalTotalMinutes ?? sport?.goalMinutes) || 0;
+  let total = Number(sport?.totalMinutes) || 0;
   let pct = Number(sport?.progress);
+  if (state.sportHideRun && Array.isArray(sport?.byMinColumn)) {
+    const run = sport.byMinColumn.find((c) => /run|бег/i.test(`${c.label || ""} ${c.shortLabel || ""}`));
+    if (run) {
+      total = Math.max(0, total - (Number(run.minutes) || 0));
+      goal = Math.max(0, goal - (Number(run.goalPart) || 0));
+      pct = goal > 0 ? Math.round((total / goal) * 100) : 0;
+    }
+  }
   if (!Number.isFinite(pct)) {
     pct = goal > 0 ? Math.round((total / goal) * 1000) / 10 : 0;
   } else {
@@ -6318,7 +6942,9 @@ function renderKpiCards(monthData) {
   const sportHasData = typeof sportForKpi.totalMinutes === "number";
   const sportSub = `${Math.round(sportSt.total)}/${Math.round(sportSt.goal)} мин`;
 
-  const sportMetric = KPI_SPORT_METRICS[state.kpiSportMetricIndex] || KPI_SPORT_METRICS[0];
+  const visibleSportMetrics = visibleKpiSportMetrics();
+  const picked = KPI_SPORT_METRICS[state.kpiSportMetricIndex];
+  const sportMetric = visibleSportMetrics.includes(picked) ? picked : visibleSportMetrics[0];
   const sportMetricSource = sportMetricDataForKpi(monthData);
   const sportMetricStats = monthSportMetricStats(sportMetricSource, sportMetric);
 
@@ -6349,8 +6975,8 @@ function renderKpiCards(monthData) {
       muted: !sportMetricStats.hasGoal,
       drillable: false,
       sportSwipe: true,
-      swipeDotsCount: KPI_SPORT_METRICS.length,
-      swipeDotsIndex: state.kpiSportMetricIndex,
+      swipeDotsCount: visibleSportMetrics.length,
+      swipeDotsIndex: visibleSportMetrics.indexOf(sportMetric),
     },
   ];
 
@@ -6458,8 +7084,11 @@ async function refreshProductivityDetail() {
     payload,
     state.productivityPeriod
   );
-  renderProductivityRadarSection(payload?.rows);
-  renderProductivityDetailBlocks(els.productivityDetailBlocks, payload?.rows);
+  await renderProductivityDetailBlocks(
+    els.productivityDetailBlocks,
+    payload,
+    state.productivityPeriod
+  );
 }
 
 async function openProductivityDetail() {
@@ -6470,14 +7099,12 @@ async function openProductivityDetail() {
   setScreen("detailProductivity");
   els.productivityStrip.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
   if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-  setElHidden(els.productivityRadarBlock, true);
   try {
     await refreshProductivityDetail();
   } catch (err) {
     els.productivityStrip.innerHTML = `<p class="donut-fallback">${escapeHtml(String(err.message || err))}</p>`;
     if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-    setElHidden(els.productivityRadarBlock, true);
-  }
+    }
 }
 
 function openKpiDetail(id) {
@@ -6687,16 +7314,30 @@ async function refreshSportDetail() {
       throw new Error("Нет данных месяца по спорту");
     }
     state.sportStats = { period: "month", ...data };
-    payload = sportDetailPayload(data);
+    payload = { ...sportDetailPayload(data), monthKey };
   }
 
-  renderSportProgressStrip(els.sportStrip, payload, state.sportPeriod);
-  renderSportDetailBlocks(els.sportDetailBlocks, payload);
+  state.sportView = { payload, period: state.sportPeriod };
+  await renderSportView();
+}
+
+async function renderSportView() {
+  const view = state.sportView;
+  if (!view) return;
+  renderSportProgressStrip(els.sportStrip, view.payload, view.period);
+  await renderSportDetailBlocks(els.sportDetailBlocks, view.payload, view.period);
+}
+
+function syncSportHideRunToggle() {
+  const input = document.getElementById("sportHideRun");
+  if (input) input.checked = !!state.sportHideRun;
 }
 
 async function openSportDetail() {
   state.sportPeriod = "week";
   setSportPeriod("week");
+  state.sportView = null;
+  syncSportHideRunToggle();
   state.sportDetailMonthKey = currentMonthKey();
   state.weekAnchorDate = todayIso();
   setScreen("detailSport");
@@ -6751,8 +7392,8 @@ function renderRoutineGrid() {
       const onClass = r.on ? "is-on" : "";
       return `
         <button type="button" class="routine-row ${onClass}" data-idx="${i}" aria-pressed="${r.on}">
-          <span class="routine-dot"></span>
-          <span class="routine-row__label">${r.name}</span>
+          <span class="routine-dot" aria-hidden="true"></span>
+          <span class="routine-row__label">${escapeHtml(r.name.charAt(0).toUpperCase() + r.name.slice(1))}</span>
         </button>`;
     })
     .join("");
@@ -6769,6 +7410,21 @@ function renderRoutineGrid() {
       updateRoutineCounter();
     });
   });
+}
+
+function sportUnit(def) {
+  return def.col === 15 || def.col === 19 ? "км" : "мин";
+}
+
+function sportCellHtml(def, idPrefix) {
+  const val = state.sportValues.get(def.col) ?? "";
+  const id = `${idPrefix}-${def.col}`;
+  return `
+    <label class="sport-cell" for="${id}">
+      <input class="sport-row__input" id="${id}" type="text" inputmode="decimal"
+        placeholder="—" aria-label="${escapeAttr(def.label)}" data-col="${def.col}" value="${escapeAttr(val)}" />
+      <span class="sport-cell__unit">${sportUnit(def)}</span>
+    </label>`;
 }
 
 function sportInputHtml(def, idPrefix) {
@@ -6802,8 +7458,13 @@ function sportFieldFilled(def) {
   return Boolean((state.sportValues.get(def.col) ?? "").trim());
 }
 
+/** Скрытые в форме поля остаются в state.sportValues и уходят в save как раньше. */
+function sportBlockVisibleFields(block) {
+  return block.fields.filter((d) => !d.hidden);
+}
+
 function sportBlockFilledFields(block) {
-  return block.fields.filter(sportFieldFilled);
+  return sportBlockVisibleFields(block).filter(sportFieldFilled);
 }
 
 function sportPreviewRowHtml(def) {
@@ -6821,6 +7482,27 @@ function renderSportFields(opts = {}) {
   const { filledOnly = false, preview = false } = opts;
   const idPrefix = state.fillMode === "morning" ? "sport" : "sport-hist";
 
+  if (!preview) {
+    container.innerHTML = `
+      <section class="sport-block sport-block--compact" data-sport-block="all">
+        <div class="sport-block__fields">
+          ${SPORT_BLOCKS.map(
+            (block) => `
+          <div class="sport-row sport-row--multi" data-sport-block="${block.id}">
+            <span class="sport-row__label">${block.rowLabel}</span>
+            <span class="sport-row__cells">${sportBlockVisibleFields(block)
+              .map((d) => sportCellHtml(d, idPrefix))
+              .join("")}</span>
+          </div>`
+          ).join("")}
+        </div>
+      </section>`;
+    bindSportInputs(container);
+    syncInputKeyboards(container);
+    setSportInputsDisabled(state.saving);
+    return;
+  }
+
   container.innerHTML = SPORT_BLOCKS.map((block, i) => {
     const filled = sportBlockFilledFields(block);
     if (filledOnly && !filled.length) return "";
@@ -6829,7 +7511,7 @@ function renderSportFields(opts = {}) {
     const hasFillClass = filled.length ? " sport-block--has-fill" : "";
     const fieldsHtml = preview
       ? filled.map(sportPreviewRowHtml).join("")
-      : block.fields.map((d) => sportInputHtml(d, idPrefix)).join("");
+      : sportBlockVisibleFields(block).map((d) => sportInputHtml(d, idPrefix)).join("");
 
     return `
       <section class="sport-block${divider}${hasFillClass}" data-sport-block="${block.id}">
@@ -7308,6 +7990,7 @@ function startSilentRefresh() {
 
 async function bootstrap() {
   initTelegram();
+  applyBrandChrome();
   const allowed = await ensureWebOrTelegramAccess();
   if (!allowed) return;
   syncInputKeyboards(document.body);
@@ -7642,14 +8325,12 @@ async function bootstrap() {
       setProductivityPeriod(period);
       els.productivityStrip.innerHTML = '<p class="donut-fallback">Загрузка…</p>';
       if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-      setElHidden(els.productivityRadarBlock, true);
-      try {
+          try {
         await refreshProductivityDetail();
       } catch (err) {
         els.productivityStrip.innerHTML = `<p class="donut-fallback">${escapeHtml(String(err.message || err))}</p>`;
         if (els.productivityDetailBlocks) els.productivityDetailBlocks.innerHTML = "";
-        setElHidden(els.productivityRadarBlock, true);
-      }
+            }
     });
   });
 
@@ -7666,6 +8347,25 @@ async function bootstrap() {
       }
     });
   });
+
+  const sportHideRunInput = document.getElementById("sportHideRun");
+  if (sportHideRunInput) {
+    syncSportHideRunToggle();
+    sportHideRunInput.addEventListener("change", async () => {
+      state.sportHideRun = sportHideRunInput.checked;
+      try {
+        localStorage.setItem(SPORT_HIDE_RUN_KEY, state.sportHideRun ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      if (state.monthData) renderKpiCards(state.monthData);
+      try {
+        await renderSportView();
+      } catch (err) {
+        els.sportStrip.innerHTML = `<p class="donut-fallback">${escapeHtml(String(err.message || err))}</p>`;
+      }
+    });
+  }
 
   if (els.errorBadge) {
     els.errorBadge.addEventListener("click", async () => {

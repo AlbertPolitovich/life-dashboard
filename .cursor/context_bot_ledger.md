@@ -4,11 +4,18 @@
 
 **Прод:** https://dash.svodbot.ru/mini-app/ · локально: http://127.0.0.1:8765/mini-app/
 
-**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261012-tax-years-only` · `styles.css?v=20261012-transport-tax` · `app.js?v=20260926-odometer-url` (общий бандл / odometer PATCH)
+**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261203-scroll-perf` · `styles.css?v=20261203-scroll-perf` · `app.js?v=20261203-scroll-perf`
 
 **Деплой:** `./deploy/deploy-dual.sh selectel` · bump `?v=` в `index.html`
 
 ---
+
+## Сапроново · ипотека и банковская сверка (декабрь 2026)
+
+- `ledger_mortgage_config.principal_remaining_override` + `principal_remaining_as_of` для Сапроново — остаток **с начисленными процентами** на дату, не только тело. Для ставки используется 6% (не `annual_rate_pct=18,698` из старого сида).
+- Проценты по фактическим дням (365/366) между списаниями. Обычный перевод 12–14-го учитывается 15-го, в размере платежа; досрочка в расчёте — только известная сумма в тело с датой (`extra_payments_json`). Новый снимок не дублирует уже списанные платежи.
+- `outstandingBalance` — сумма для «Остаток с процентами»; `principalRemaining` — тело кредита для полоски. «Уплачено всего» — все записи `bucket=mortgage`, в т.ч. взнос, бронь, Домклик и страховка; без ремонта, разного и квартплаты.
+- Не запускать `seed_sapronovo_mortgage.py` для корректировки остатка: он перезапишет снимок и пересоздаст график.
 
 ## Сделано недавно (октябрь 2026, не откатывать)
 
@@ -103,7 +110,7 @@
 
 ## Очередь (по нужде)
 
-- Сверка ипотеки с банком · UI при платеже > +20%
+- UI при платеже > +20%
 - Audi: split allocation · loan UI
 
 ---

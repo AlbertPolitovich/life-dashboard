@@ -1360,79 +1360,82 @@
     if (seq === homeLoadSeq) renderPlanBanner();
   }
 
+  let cachedHeaderEl = null;
+  let cachedFinanceChromeEl = null;
+  let cleanupFinanceScrollLock = null;
+
   function getFinanceScrollOffset() {
-    const header = document.getElementById("appHeader");
-    const chrome = document.querySelector(".finance-detail-chrome");
-    return (header?.offsetHeight || 46) + (chrome?.offsetHeight || 88) + 6;
+    if (!cachedHeaderEl) cachedHeaderEl = document.getElementById("appHeader");
+    if (!cachedFinanceChromeEl) cachedFinanceChromeEl = document.querySelector(".finance-detail-chrome");
+    return (cachedHeaderEl?.offsetHeight || 46) + (cachedFinanceChromeEl?.offsetHeight || 88) + 6;
   }
 
   function setFinanceTabUI(tab) {
-    document.querySelectorAll("[data-finance-tab]").forEach((btn) => {
+    const scope = els.flow || document;
+    scope.querySelectorAll("[data-finance-tab]").forEach((btn) => {
       const on = btn.dataset.financeTab === tab;
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-selected", on ? "true" : "false");
     });
-    document.querySelectorAll("[data-finance-panel]").forEach((panel) => {
-      const on = panel.dataset.financePanel === tab;
-      panel.classList.toggle("is-active", on);
-    });
   }
 
   function releaseFinanceScrollLock() {
+    if (cleanupFinanceScrollLock) {
+      cleanupFinanceScrollLock();
+      cleanupFinanceScrollLock = null;
+    }
+    clearTimeout(financeScrollUnlockTimer);
+    clearTimeout(financeHistoryAlignTimer);
     fin.financeScrollLock = false;
   }
 
   function scrollToFinanceSection(tab, opts = {}) {
-    const panel = document.querySelector(`#flowDetailFinance [data-finance-panel="${tab}"]`);
+    const panel = els.flow?.querySelector(`[data-finance-panel="${tab}"]`);
     if (!panel) return;
     const instant = Boolean(opts.instant);
+    releaseFinanceScrollLock();
     if (!opts.silent) {
-      fin.financeScrollLock = true;
       fin.tab = tab;
       setFinanceTabUI(tab);
-    } else {
-      fin.financeScrollLock = true;
     }
-    const top = panel.getBoundingClientRect().top + window.scrollY - getFinanceScrollOffset();
-    window.scrollTo({ top: Math.max(0, top), behavior: instant ? "auto" : "smooth" });
-    clearTimeout(financeScrollUnlockTimer);
-    const unlock = () => {
-      clearTimeout(financeScrollUnlockTimer);
-      releaseFinanceScrollLock();
-    };
+    const rawTop = panel.getBoundingClientRect().top + window.scrollY - getFinanceScrollOffset();
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const targetTop = Math.min(Math.max(0, rawTop), maxScroll);
+    if (Math.abs(targetTop - window.scrollY) < 2) {
+      return;
+    }
+    fin.financeScrollLock = true;
+    window.scrollTo({ top: targetTop, behavior: instant ? "auto" : "smooth" });
+    const onUserScroll = () => releaseFinanceScrollLock();
+    const onEnd = () => releaseFinanceScrollLock();
+    window.addEventListener("touchstart", onUserScroll, { passive: true, once: true });
+    window.addEventListener("wheel", onUserScroll, { passive: true, once: true });
     if ("onscrollend" in window && !instant) {
-      const onEnd = () => {
-        window.removeEventListener("scrollend", onEnd);
-        unlock();
-      };
       window.addEventListener("scrollend", onEnd, { once: true });
-      financeScrollUnlockTimer = setTimeout(() => {
-        window.removeEventListener("scrollend", onEnd);
-        unlock();
-      }, 1500);
-    } else {
-      financeScrollUnlockTimer = setTimeout(unlock, instant ? 80 : 1000);
     }
-    if (tab === "history" && !instant) {
-      clearTimeout(financeHistoryAlignTimer);
-      const alignHistory = () =>
-        scrollToFinanceSection("history", { instant: true, silent: true });
-      requestAnimationFrame(() => requestAnimationFrame(alignHistory));
-      financeHistoryAlignTimer = setTimeout(alignHistory, 700);
-    }
+    cleanupFinanceScrollLock = () => {
+      window.removeEventListener("touchstart", onUserScroll);
+      window.removeEventListener("wheel", onUserScroll);
+      if ("onscrollend" in window) window.removeEventListener("scrollend", onEnd);
+    };
+    financeScrollUnlockTimer = setTimeout(
+      () => releaseFinanceScrollLock(),
+      instant ? 80 : "onscrollend" in window ? 1500 : 1000
+    );
   }
 
   function updateFinanceTabFromScroll() {
     if (fin.financeScrollLock || fin.appScreen !== "detailFinance") return;
-    const panels = [...document.querySelectorAll("#flowDetailFinance [data-finance-panel]")];
-    if (!panels.length) return;
+    const panels = els.flow?.querySelectorAll("[data-finance-panel]");
+    if (!panels || !panels.length) return;
     const offset = getFinanceScrollOffset();
-    const probe = window.scrollY + offset + 40;
+    const probe = offset + 40;
     let active = panels[0].dataset.financePanel || "overview";
-    panels.forEach((panel) => {
-      const top = panel.getBoundingClientRect().top + window.scrollY;
-      if (top <= probe) active = panel.dataset.financePanel || active;
-    });
+    for (let i = 0; i < panels.length; i++) {
+      if (panels[i].getBoundingClientRect().top <= probe) {
+        active = panels[i].dataset.financePanel || active;
+      }
+    }
     if (active && active !== fin.tab) {
       fin.tab = active;
       setFinanceTabUI(active);
@@ -1447,7 +1450,7 @@
     window.addEventListener(
       "scroll",
       () => {
-        if (ticking) return;
+        if (ticking || fin.appScreen !== "detailFinance" || fin.financeScrollLock) return;
         ticking = true;
         requestAnimationFrame(() => {
           ticking = false;
@@ -1648,12 +1651,21 @@
     let tracking = false;
     let locked = false;
     let activeBlock = null;
+    let pointerId = null;
+
+    const detachDocListeners = () => {
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerup", onPointerUp);
+      document.removeEventListener("pointercancel", resetTracking);
+    };
 
     const resetTracking = () => {
       if (locked) window.LifePageScrollLock?.unlock?.();
+      detachDocListeners();
       tracking = false;
       locked = false;
       activeBlock = null;
+      pointerId = null;
     };
 
     const trySwipe = (clientX, clientY) => {
@@ -1666,6 +1678,27 @@
       cycleOverviewSwipe(swipeDir).catch(() => {});
     };
 
+    const onPointerMove = (ev) => {
+      if (!tracking || !activeBlock || ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!locked) {
+        if (Math.abs(dy) >= 8 && Math.abs(dy) >= Math.abs(dx)) {
+          resetTracking();
+          return;
+        }
+        if (Math.abs(dx) >= 18 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          window.LifePageScrollLock?.lock?.();
+          locked = true;
+        }
+      }
+      if (locked && ev.cancelable) ev.preventDefault();
+    };
+
+    const onPointerUp = (ev) => {
+      if (tracking && ev.pointerId === pointerId) trySwipe(ev.clientX, ev.clientY);
+    };
+
     els.flow.addEventListener("pointerdown", (ev) => {
       const block = ev.target.closest("[data-finance-overview-swipe]");
       if (!block || !els.flow.contains(block)) return;
@@ -1673,35 +1706,13 @@
       tracking = true;
       locked = false;
       activeBlock = block;
+      pointerId = ev.pointerId;
       startX = ev.clientX;
       startY = ev.clientY;
+      document.addEventListener("pointermove", onPointerMove, { passive: false });
+      document.addEventListener("pointerup", onPointerUp);
+      document.addEventListener("pointercancel", resetTracking);
     });
-
-    document.addEventListener(
-      "pointermove",
-      (ev) => {
-        if (!tracking || !activeBlock) return;
-        const dx = ev.clientX - startX;
-        const dy = ev.clientY - startY;
-        if (!locked) {
-          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-            resetTracking();
-            return;
-          }
-          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-            window.LifePageScrollLock?.lock?.();
-            locked = true;
-          }
-        }
-        if (locked) ev.preventDefault();
-      },
-      { passive: false }
-    );
-
-    document.addEventListener("pointerup", (ev) => {
-      if (tracking) trySwipe(ev.clientX, ev.clientY);
-    });
-    document.addEventListener("pointercancel", resetTracking);
   }
 
   function buildOverviewContent(display) {
@@ -2655,7 +2666,9 @@
     api.setScreen("detailFinance");
     await refreshDetail();
     setFinanceTabUI(targetTab);
-    requestAnimationFrame(() => scrollToFinanceSection(targetTab));
+    if (targetTab !== "overview") {
+      requestAnimationFrame(() => scrollToFinanceSection(targetTab));
+    }
   }
 
   function sheetCategories() {
@@ -3036,6 +3049,8 @@
     }
     if (isFinance) {
       requestAnimationFrame(() => updateFinanceTabFromScroll());
+    } else {
+      releaseFinanceScrollLock();
     }
   }
 

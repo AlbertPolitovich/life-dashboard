@@ -39,27 +39,53 @@ cd api && ./run.sh          # нужен ../bot/.venv
 
 **Бренд в UI (хедер / title / login / PWA):** **tim710** (не «Life Dashboard»). Репо/GitHub URL без изменений.
 
-**Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**  
-`styles.css?v=20261121-safari-phone-form` · `app.js?v=20261121-tim710` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20260821-export-name`  
-`ledger.js?v=20261012-tax-years-only` · `diary.js?v=20260817-diary-month-gap` · `charts.js?v=20260708-finance-food-unified-color`
+**Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
+
+`styles.css?v=20261203-scroll-perf` · `app.js?v=20261203-scroll-perf` · `charts.js?v=20261203-scroll-perf` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261203-scroll-perf` ·
+`ledger.js?v=20261203-scroll-perf` · `diary.js?v=20260817-diary-month-gap`
 
 **Эталон UI финансов:** то, что на проде / в `mini-app/finance.js` (+ `charts.js`). Отдельного canvas-мокапа **нет** (был набросок дизайна, файла нет) — не искать `finance-mockup.canvas.tsx`.
 
 ---
 
+## Скролл и плавность Mini App · декабрь 2026 (не откатывать)
+
+- `LifePageScrollLock` не переводит `body` в `position: fixed` / `overflow: hidden` (нет reflow, прыжка скролла и сдвига sticky-шапки при свайпах).
+- Свайпы (`ledger.js`, `finance.js`, KPI/strip/edge-back в `app.js`): `pointermove`/`pointerup` вешаются только на время жеста (0 постоянных non-passive слушателей на `document`), ранний выход при вертикальном скролле (`|dy| >= 8`), захват горизонтали только при `|dx| >= 18 && |dx| > |dy| * 1.5`.
+- Scroll-spy в Финансах и Ledger: ранний выход до `rAF`, кэш DOM-элементов, убрано переключение неиспользуемого `.is-active` на секциях-панелях, мгновенная разблокировка при ручном `touchstart`/`wheel`, убран лишний двойной прыжок на «Историю» и 3 дублирующих запроса текущего года в Audi.
+- `styles.css`: удалено ~3 700 строк мёртвых дублей (~31%), добавлены `overflow-anchor: none` на `.ledger-sections`, `overscroll-behavior: contain` и `dvh`-фолбеки для скроллируемых шитов.
+- `charts.js`: `renderProductMacroDonut` уничтожает предыдущий инстанс Chart.js и рисует без анимации. Cache: `?v=20261203-scroll-perf`.
+
+## Ledger · Сапроново · декабрь 2026
+
+- В «Обзоре» и «Ипотеке» остаток с процентами показан до копейки. Полоска показывает долю погашенного тела, поэтому начисление процентов её не меняет.
+- Снимок банка не сбрасывается после новых платежей. Пополнение 12–14-го учитывается при списании 15-го, сверх платежа не считается досрочкой без подтверждения. Подробности — `context_bot_ledger.md`.
+- Не заменять расчёт старой моделью из графика и не перезапускать ипотечный сид: он перезапишет банковский снимок. Вкладка без графика и списка фактических платежей.
+
 ## Сделано недавно (нояб. 2026, не откатывать)
+
+### Design refresh · Home (косметика)
+
+- Шапка графит `#111317` + мини-герб слева от **tim710** на Home; `theme-color` / status-bar под бесшовный верх Safari/PWA.
+- Фон `#F2F4F7`, карточки `#fff`, треки прогресса `#E5E9F0`; подписи 10–11px, tabular nums.
+- На Home одна синяя «Заполнить»; «Заполнить дневник» / «Распределить» — вторичные.
+- «Не заполнен» в дневнике — нейтральный hint (не красный).
+- **Цвета КБЖУ bars** (после откатa спокойной палитры): Белок `#40d17c`, Углев `#26c9dd`, Жиры `#ed3b00`, Ккал `var(--hint)` — как до `260769a`; графит/фон/карточки не трогали.
+- **Не** делали: герб на login Safari, сводку ккал в шапке КБЖУ на Home.
+- Палитра поверхностей зафиксирована (TG dark theme не перекрашивает фон/шапку).
+- Cache: `styles.css` / `app.js` / `charts.js` `?v=20261125-kbju-colors`.
 
 ### Бренд UI · tim710
 
 - Хедер home, `<title>`, экран логина, `apple-mobile-web-app-title`, `manifest` name/short_name → **tim710**.
-- Cache: `app.js` / `manifest` `?v=20261121-tim710`. Имя репо / GitHub URL не трогали.
+- Имя репо / GitHub URL не трогали.
 
 ### Safari / PWA · вход без Telegram
 
 - Вторая дверь: `LD_ACCESS_TOKEN` → POST `/auth/login` или GET `/auth/login?k=` → cookie `ld_session` (год, HttpOnly).
 - TG-вход не трогали. Симметрия: один API/БД; без service worker кэша данных.
 - UI: экран `#webLoginGate` если нет TG и нет сессии. Manifest + `mini-app/icons/*`.
-- Cache: `app.js` / `styles.css` `?v=20261121-safari-phone-fix`. Скрипт `telegram.org` **только** в TG; Safari без него. `/` → редирект на `/mini-app/` (не stealth 404). Данные API по-прежнему 404 без TG/cookie.
+- Скрипт `telegram.org` **только** в TG; Safari без него. `/` → редирект на `/mini-app/` (не stealth 404). Данные API по-прежнему 404 без TG/cookie.
 
 ---
 

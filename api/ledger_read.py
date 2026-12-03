@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 import psycopg
@@ -30,6 +31,7 @@ from ledger_common import (
     validate_loan_config_asset,
     year_bounds,
 )
+from ledger_mortgage import SAPRONOVO_RATE_PCT, bank_paid_payment_nos, mortgage_today, replay_bank_mortgage
 
 
 def list_ledger_assets(conn: psycopg.Connection, *, active_only: bool = True) -> list[dict[str, Any]]:
@@ -195,7 +197,7 @@ MORTGAGE_ANCILLARY_KEYWORDS = ("бронь", "домклик", "взнос", "с
 
 
 def _mortgage_label_lower(label: Any) -> str:
-    return str(label or "").strip().lower()
+    return str(label or "").strip().lower().replace("ё", "е")
 
 
 def is_mortgage_ancillary(label: Any) -> bool:
@@ -307,6 +309,29 @@ def _parse_iso_date(raw: Any) -> date | None:
         return None
 
 
+def _mortgage_completion(
+    schedule: list[dict[str, Any]],
+    principal_initial: float,
+    principal_remaining: float,
+    last_matched_no: int,
+) -> dict[str, Any]:
+    schedule_row = _schedule_row_by_no(schedule, last_matched_no) if last_matched_no else None
+    schedule_principal_remaining = num(schedule_row["balanceAfter"]) if schedule_row else principal_initial
+    principal_paid = max(0.0, round_money(principal_initial - principal_remaining))
+    progress_pct = round(principal_paid / principal_initial * 100, 2) if principal_initial else 0.0
+    remaining_payments, projected_end_date = _project_mortgage_remaining(
+        schedule, last_matched_no, principal_remaining
+    )
+    return {
+        "principalPaid": principal_paid,
+        "progressPct": progress_pct,
+        "schedulePrincipalRemaining": round_money(schedule_principal_remaining),
+        "scheduleDelta": round_money(schedule_principal_remaining - principal_remaining),
+        "remainingPayments": remaining_payments,
+        "projectedEndDate": projected_end_date,
+    }
+
+
 def compute_mortgage_principal_state(
     *,
     principal_initial: float,
@@ -316,13 +341,35 @@ def compute_mortgage_principal_state(
     extra_payments: list[dict[str, Any]] | None = None,
     principal_override: float | None = None,
     principal_override_as_of: date | None = None,
+    bank_rate_pct: Decimal | None = None,
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """
-    Фактический остаток долга:
+    Для Сапроново — остаток банка с процентами и отдельно тело кредита.
+    Для старых конфигов без модели банковского списания — расчёт по графику:
     - плановый платёж: проценты + тело по графику (с учётом досрочной даты → меньше процентов);
     - сверх плана до +20% от платежа графика — досрочно в тело (уменьшение срока);
     - сверх плана больше +20% — остаток на счёте ипотеки, не в тело.
     """
+    if bank_rate_pct is not None and (principal_override is None or principal_override_as_of):
+        state = replay_bank_mortgage(
+            principal_initial=principal_initial,
+            start_date=loan_start_date,
+            rate_pct=bank_rate_pct,
+            schedule=schedule,
+            monthly_payments=monthly_payments,
+            extra_payments=extra_payments or [],
+            snapshot_total=principal_override,
+            snapshot_date=principal_override_as_of,
+            as_of=as_of or mortgage_today(),
+        )
+        return {
+            **state,
+            **_mortgage_completion(
+                schedule, principal_initial, state["principalRemaining"], state["lastMatchedPaymentNo"]
+            ),
+        }
+
     matched_nos: set[int] = set()
     payment_details: list[dict[str, Any]] = []
     balance = principal_initial
@@ -418,35 +465,19 @@ def compute_mortgage_principal_state(
     principal_remaining = (
         round_money(principal_override) if use_override else balance_after_extras
     )
-
     last_matched_no = max(matched_nos) if matched_nos else 0
-    schedule_row = _schedule_row_by_no(schedule, last_matched_no) if last_matched_no else None
-    schedule_principal_remaining = (
-        num(schedule_row["balanceAfter"]) if schedule_row else principal_initial
-    )
-
-    principal_paid = max(0.0, round_money(principal_initial - principal_remaining))
-    progress_pct = round(principal_paid / principal_initial * 100, 2) if principal_initial else 0.0
-    remaining_payments, projected_end_date = _project_mortgage_remaining(
-        schedule, last_matched_no, principal_remaining
-    )
 
     return {
+        **_mortgage_completion(schedule, principal_initial, principal_remaining, last_matched_no),
         "principalRemaining": principal_remaining,
-        "principalPaid": principal_paid,
-        "progressPct": progress_pct,
         "lastMatchedPaymentNo": last_matched_no,
         "paymentsMatched": len(matched_nos),
         "surplusOnAccount": surplus_on_account,
         "earlyPrincipalTotal": early_principal_total,
         "transferredTotal": round_money(transferred_total),
         "appliedTotal": round_money(applied_total),
-        "schedulePrincipalRemaining": round_money(schedule_principal_remaining),
-        "scheduleDelta": round_money(schedule_principal_remaining - principal_remaining),
         "paymentDetails": payment_details,
         "extraPaymentsTotal": extra_total,
-        "remainingPayments": remaining_payments,
-        "projectedEndDate": projected_end_date,
         "usedBalanceOverride": use_override,
         "balanceOverrideAsOf": principal_override_as_of.isoformat() if use_override and principal_override_as_of else None,
     }
@@ -465,7 +496,9 @@ def _mortgage_allocations(conn: psycopg.Connection, asset_id: int) -> list[dict[
     return [dict(row) for row in rows]
 
 
-def build_mortgage_progress(conn: psycopg.Connection, asset_id: int) -> dict[str, Any]:
+def build_mortgage_progress(
+    conn: psycopg.Connection, asset_id: int, *, as_of: date | None = None
+) -> dict[str, Any]:
     asset = get_asset(conn, asset_id)
     if not asset or asset["kind"] != "apartment":
         return {"ok": False, "error": "Объект не найден или не квартира"}
@@ -517,18 +550,17 @@ def build_mortgage_progress(conn: psycopg.Connection, asset_id: int) -> dict[str
         extra_payments=extras,
         principal_override=num(override_raw) if override_raw is not None else None,
         principal_override_as_of=override_as_of,
+        bank_rate_pct=SAPRONOVO_RATE_PCT if asset["slug"] == "sapronovo" else None,
+        as_of=as_of,
     )
 
-    principal_remaining = principal_state["principalRemaining"]
-    principal_paid = principal_state["principalPaid"]
-    progress_pct = principal_state["progressPct"]
     last_matched_no = principal_state["lastMatchedPaymentNo"]
-    extra_total = principal_state["extraPaymentsTotal"]
 
     future_rows = [
         row for row in schedule if row["paymentNo"] > last_matched_no and row["paymentTotal"] > 0
     ]
-    next_payment = future_rows[0] if future_rows else None
+    is_closed = principal_state.get("outstandingBalance") == 0
+    next_payment = future_rows[0] if future_rows and not is_closed else None
     schedule_end = schedule[-1] if schedule else None
     remaining_payments = principal_state.get("remainingPayments", len(future_rows))
     projected_end_date = principal_state.get("projectedEndDate")
@@ -576,27 +608,13 @@ def build_mortgage_progress(conn: psycopg.Connection, asset_id: int) -> dict[str
         "config": config,
         "metricsReady": bool(schedule),
         "principalInitial": round_money(principal_initial),
-        "principalRemaining": principal_remaining,
-        "principalPaid": principal_paid,
-        "progressPct": progress_pct,
-        "lastMatchedPaymentNo": last_matched_no,
-        "paymentsMatched": principal_state["paymentsMatched"],
-        "surplusOnAccount": principal_state["surplusOnAccount"],
-        "earlyPrincipalTotal": principal_state.get("earlyPrincipalTotal", 0.0),
-        "transferredTotal": principal_state["transferredTotal"],
-        "appliedTotal": principal_state["appliedTotal"],
-        "schedulePrincipalRemaining": principal_state["schedulePrincipalRemaining"],
-        "scheduleDelta": principal_state["scheduleDelta"],
-        "paymentDetails": principal_state["paymentDetails"],
-        "usedBalanceOverride": principal_state["usedBalanceOverride"],
-        "balanceOverrideAsOf": principal_state["balanceOverrideAsOf"],
+        **principal_state,
         "nextPayment": next_payment,
-        "scheduleEndDate": schedule_end_date,
+        "scheduleEndDate": None if is_closed else schedule_end_date,
         "scheduleEndDateOriginal": schedule_end["dueDate"] if schedule_end else None,
         "remainingPayments": remaining_payments,
         "remainingPaymentsOriginal": len(future_rows),
         "maxExtra20Pct": max_extra_20_pct,
-        "extraPaymentsTotal": extra_total,
         "fullCreditCost": round_money(FULL_CREDIT_COST),
         "mortgagePaidTotal": mortgage_paid_total,
         "monthlyPaidTotal": monthly_paid_total,
@@ -608,20 +626,28 @@ def build_mortgage_progress(conn: psycopg.Connection, asset_id: int) -> dict[str
     }
 
 
-def build_mortgage_schedule(conn: psycopg.Connection, asset_id: int) -> dict[str, Any]:
+def build_mortgage_schedule(
+    conn: psycopg.Connection, asset_id: int, *, as_of: date | None = None
+) -> dict[str, Any]:
     asset = get_asset(conn, asset_id)
     if not asset or asset["kind"] != "apartment":
         return {"ok": False, "error": "Объект не найден или не квартира"}
 
     schedule = load_mortgage_schedule_rows(conn, asset_id)
     allocs = _mortgage_allocations(conn, asset_id)
-    paid_nos: set[int] = set()
-    for row in allocs:
-        if not is_mortgage_monthly_payment(row.get("label"), num(row["amount"])):
-            continue
-        match = _match_schedule_payment(schedule, row["tx_date"])
-        if match:
-            paid_nos.add(int(match["paymentNo"]))
+    payments = [row for row in allocs if is_mortgage_monthly_payment(row.get("label"), num(row["amount"]))]
+    if asset["slug"] == "sapronovo":
+        paid_nos = bank_paid_payment_nos(
+            schedule,
+            [{"txDate": row["tx_date"], "amount": row["amount"]} for row in payments],
+            as_of or mortgage_today(),
+        )
+    else:
+        paid_nos = {
+            int(match["paymentNo"])
+            for row in payments
+            if (match := _match_schedule_payment(schedule, row["tx_date"]))
+        }
 
     rows = [{**row, "isPaid": row["paymentNo"] in paid_nos} for row in schedule]
     return {

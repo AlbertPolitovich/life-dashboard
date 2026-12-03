@@ -3,6 +3,7 @@
 (function () {
   const DONUT_SIZE = 80;
   const chartInstances = [];
+  let macroDonutChart = null;
 
   function destroyCharts() {
     while (chartInstances.length) {
@@ -13,6 +14,7 @@
         /* ignore */
       }
     }
+    macroDonutChart = null;
   }
 
   function progressFillColor(pct) {
@@ -233,6 +235,16 @@
   /** Донат Б→У→Ж; serving — граммы порции, иначе на 100 г. Легенда в app.js */
   function renderProductMacroDonut(hostEl, product, serving) {
     if (!hostEl) return;
+    if (macroDonutChart) {
+      try {
+        macroDonutChart.destroy();
+      } catch {
+        /* ignore */
+      }
+      const idx = chartInstances.indexOf(macroDonutChart);
+      if (idx !== -1) chartInstances.splice(idx, 1);
+      macroDonutChart = null;
+    }
     hostEl.innerHTML = "";
 
     if (typeof window.Chart === "undefined") {
@@ -282,6 +294,7 @@
       options: {
         responsive: false,
         maintainAspectRatio: false,
+        animation: false,
         cutout: "58%",
         plugins: {
           legend: { display: false },
@@ -295,6 +308,7 @@
         },
       },
     });
+    macroDonutChart = chart;
     chartInstances.push(chart);
   }
 
