@@ -40,8 +40,8 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261203-scroll-perf` · `app.js?v=20261203-scroll-perf` · `charts.js?v=20261203-scroll-perf` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261203-scroll-perf` ·
-`ledger.js?v=20261203-scroll-perf` · `diary.js?v=20260817-diary-month-gap`
+`styles.css?v=20261203-fin-ledger-fix` · `app.js?v=20261203-fin-ledger-fix` · `charts.js?v=20261203-fin-ledger-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261203-fin-ledger-fix` ·
+`ledger.js?v=20261203-fin-ledger-fix` · `diary.js?v=20261203-fin-ledger-fix`
 
 **Эталон UI финансов:** то, что на проде / в `mini-app/finance.js` (+ `charts.js`). Отдельного canvas-мокапа **нет** (был набросок дизайна, файла нет) — не искать `finance-mockup.canvas.tsx`.
 
@@ -54,9 +54,11 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 - Scroll-spy в Финансах и Ledger: ранний выход до `rAF`, кэш DOM-элементов, убрано переключение неиспользуемого `.is-active` на секциях-панелях, мгновенная разблокировка при ручном `touchstart`/`wheel`, убран лишний двойной прыжок на «Историю» и 3 дублирующих запроса текущего года в Audi.
 - `styles.css`: удалено ~3 700 строк мёртвых дублей (~31%), добавлены `overflow-anchor: none` на `.ledger-sections`, `overscroll-behavior: contain` и `dvh`-фолбеки для скроллируемых шитов.
 - `charts.js`: `renderProductMacroDonut` уничтожает предыдущий инстанс Chart.js и рисует без анимации. Cache: `?v=20261203-scroll-perf`.
+- **Колесо даты в Финансах (не откатывать):** в `styles.css` восстановлены базовые стили `.wheel-picker` / `.wheel-col` / `.wheel-item` / `.wheel-spacer` (случайно удалённые в cleanup PR #4 — используются в `#financeTxnSheet`, `#financeExportSheet` и `#financeReminderForm`). В `finance.js` при открытии колеса даты снимается фокус с `#financeSheetAmount`, отключён перехват `pointerdown`/`touchstart`/`blur` по колесу, а `body.finance-sheet-open` синхронизируется единым `syncFinanceSheetBodyLock()`.
 
 ## Ledger · Сапроново · декабрь 2026
 
+- **Ипотека — типы платежей (`sub_bucket` / `mortgageKind`, не откатывать):** `api/ledger_write.py` сохраняет `mortgageKind` (`insurance`, `payment`, `down_payment`, `booking`, `domclick`) в `ledger_allocations.sub_bucket` и подставляет дефолтный `label` при пустом комментарии. `api/ledger_read.py` (`_mortgage_allocations`, `build_mortgage_progress`, `build_mortgage_schedule`) классифицирует страховку и другие типы сначала по `sub_bucket`, а затем по `label` (legacy), поэтому страховка без слова «страх» в комментарии попадает в «Страховка по годам».
 - В «Обзоре» и «Ипотеке» остаток с процентами показан до копейки. Полоска показывает долю погашенного тела, поэтому начисление процентов её не меняет.
 - Снимок банка не сбрасывается после новых платежей. Пополнение 12–14-го учитывается при списании 15-го, сверх платежа не считается досрочкой без подтверждения. Подробности — `context_bot_ledger.md`.
 - Не заменять расчёт старой моделью из графика и не перезапускать ипотечный сид: он перезапишет банковский снимок. Вкладка без графика и списка фактических платежей.

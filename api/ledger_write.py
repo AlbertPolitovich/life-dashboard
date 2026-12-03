@@ -11,11 +11,13 @@ import psycopg
 
 from ledger_common import (
     FINANCE_INBOX_SLUGS,
+    MORTGAGE_ALLOC_KIND_LABELS,
     allocated_sum_for_tx,
     allocation_to_api,
     asset_to_api,
     get_asset,
     mortgage_config_to_api,
+    normalize_mortgage_kind,
     parse_positive_amount,
     round_money,
     validate_bucket,
@@ -66,6 +68,25 @@ def _parse_item(conn: psycopg.Connection, item: dict[str, Any]) -> tuple[dict[st
         except (TypeError, ValueError):
             return None, "Некорректный financeTransactionId"
 
+    sub_bucket = str(item.get("subBucket") or item.get("sub_bucket") or "").strip() or None
+    label = str(item.get("label") or "").strip() or None
+
+    if asset["kind"] == "apartment" and bucket == "mortgage":
+        mortgage_kind_raw = item.get("mortgageKind") or item.get("mortgage_kind")
+        if mortgage_kind_raw is not None and str(mortgage_kind_raw).strip():
+            mortgage_kind = normalize_mortgage_kind(mortgage_kind_raw)
+            if not mortgage_kind:
+                return None, "Некорректный тип платежа по ипотеке"
+            sub_bucket = mortgage_kind
+            if not label:
+                label = MORTGAGE_ALLOC_KIND_LABELS[mortgage_kind]
+        elif sub_bucket:
+            mortgage_kind = normalize_mortgage_kind(sub_bucket)
+            if mortgage_kind:
+                sub_bucket = mortgage_kind
+                if not label:
+                    label = MORTGAGE_ALLOC_KIND_LABELS[mortgage_kind]
+
     return {
         "asset": asset,
         "asset_id": asset_id,
@@ -73,8 +94,8 @@ def _parse_item(conn: psycopg.Connection, item: dict[str, Any]) -> tuple[dict[st
         "amount": amount,
         "tx_date": tx_date,
         "finance_transaction_id": finance_tx_id_int,
-        "sub_bucket": (str(item.get("subBucket") or item.get("sub_bucket") or "").strip() or None),
-        "label": (str(item.get("label") or "").strip() or None),
+        "sub_bucket": sub_bucket,
+        "label": label,
         "purpose": (str(item.get("purpose") or "").strip() or None),
         "source": str(item.get("source") or "manual"),
     }, None
@@ -212,6 +233,22 @@ def update_allocation(
     sub_bucket = body.get("subBucket", body.get("sub_bucket", existing.get("sub_bucket")))
     label = body.get("label", existing.get("label"))
     purpose = body.get("purpose", existing.get("purpose"))
+
+    if asset["kind"] == "apartment" and bucket == "mortgage":
+        mortgage_kind_raw = body.get("mortgageKind") if "mortgageKind" in body else body.get("mortgage_kind")
+        if mortgage_kind_raw is not None and str(mortgage_kind_raw).strip():
+            mortgage_kind = normalize_mortgage_kind(mortgage_kind_raw)
+            if not mortgage_kind:
+                return {"ok": False, "error": "Некорректный тип платежа по ипотеке"}
+            sub_bucket = mortgage_kind
+            if not (str(label).strip() if label else ""):
+                label = MORTGAGE_ALLOC_KIND_LABELS[mortgage_kind]
+        elif sub_bucket:
+            mortgage_kind = normalize_mortgage_kind(sub_bucket)
+            if mortgage_kind:
+                sub_bucket = mortgage_kind
+                if not (str(label).strip() if label else ""):
+                    label = MORTGAGE_ALLOC_KIND_LABELS[mortgage_kind]
 
     row = conn.execute(
         """

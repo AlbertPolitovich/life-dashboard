@@ -486,6 +486,8 @@
   function openTxnSheetWheel() {
     if (!els.sheetWheelWrap) return;
     fin.sheetWheelOpen = true;
+    els.sheetAmount?.blur?.();
+    els.sheetNote?.blur?.();
     els.sheetWheelWrap.hidden = false;
     if (els.sheetDateBtn) els.sheetDateBtn.setAttribute("aria-expanded", "true");
     renderTxnWheel();
@@ -680,18 +682,26 @@
     else openExportWheel(target);
   }
 
+  function syncFinanceSheetBodyLock() {
+    const anyOpen = Boolean(
+      (els.sheet && !els.sheet.hidden) || (els.exportSheet && !els.exportSheet.hidden)
+    );
+    document.body.classList.toggle("finance-sheet-open", anyOpen);
+  }
+
   function openExportSheet() {
     if (!els.exportSheet) return;
     initExportDefaults();
     els.exportSheet.hidden = false;
-    document.body.classList.add("finance-sheet-open");
+    syncFinanceSheetBodyLock();
   }
 
   function closeExportSheet() {
     if (!els.exportSheet) return;
     closeExportWheel();
     els.exportSheet.hidden = true;
-    document.body.classList.remove("finance-sheet-open");
+    syncFinanceSheetBodyLock();
+    window.LifePageScrollLock?.unlock?.();
   }
 
   async function downloadFinanceCsv() {
@@ -2684,13 +2694,19 @@
         if (els.sheet.hidden) return;
         const t = e.target;
         if (t === els.sheetAmount) return;
-        if (t.closest("#financeSheetClose, #financeSheetBackdrop")) return;
-        if (t === els.sheetNote) {
-          e.preventDefault();
-          focusTxnSheetAmount();
+        if (
+          t.closest(
+            "#financeSheetClose, #financeSheetBackdrop, #financeSheetDateBtn, #financeSheetWheelWrap, .wheel-col, .wheel-item"
+          )
+        ) {
           return;
         }
-        if (t.closest("button, .wheel-col, .wheel-item")) {
+        if (t === els.sheetNote) {
+          e.preventDefault();
+          if (!fin.sheetWheelOpen) focusTxnSheetAmount();
+          return;
+        }
+        if (!fin.sheetWheelOpen && t.closest("button")) {
           e.preventDefault();
         }
       },
@@ -2698,20 +2714,12 @@
     );
 
     els.sheetAmount?.addEventListener("blur", () => {
-      if (els.sheet.hidden) return;
+      if (els.sheet.hidden || fin.sheetWheelOpen) return;
       requestAnimationFrame(() => {
-        if (els.sheet.hidden) return;
+        if (els.sheet.hidden || fin.sheetWheelOpen) return;
         focusTxnSheetAmount();
       });
     });
-
-    els.sheetWheelWrap?.addEventListener(
-      "touchstart",
-      () => {
-        if (!els.sheet.hidden) focusTxnSheetAmount();
-      },
-      { passive: true }
-    );
   }
 
   function bindSheetChipClicks(root) {
@@ -2719,7 +2727,7 @@
       btn.addEventListener("click", () => {
         fin.sheetCategoryId = Number(btn.dataset.catId);
         renderSheetChips();
-        focusTxnSheetAmount();
+        if (!fin.sheetWheelOpen) focusTxnSheetAmount();
       });
     });
   }
@@ -2785,7 +2793,7 @@
     renderSheetChips();
     if (els.sheet) {
       els.sheet.hidden = false;
-      document.body.classList.add("finance-sheet-open");
+      syncFinanceSheetBodyLock();
     }
     window.LifeInputKeyboards?.sync(els.sheet);
     requestAnimationFrame(() => {
@@ -2797,7 +2805,10 @@
   function closeTxnSheet() {
     closeTxnSheetWheel();
     if (els.sheet) els.sheet.hidden = true;
-    document.body.classList.remove("finance-sheet-open");
+    els.sheetAmount?.blur?.();
+    els.sheetNote?.blur?.();
+    syncFinanceSheetBodyLock();
+    window.LifePageScrollLock?.unlock?.();
     fin.sheetShowAll = false;
   }
 
@@ -2975,7 +2986,7 @@
       e.preventDefault();
       e.stopPropagation();
       toggleTxnSheetWheel();
-      focusTxnSheetAmount();
+      if (!fin.sheetWheelOpen) focusTxnSheetAmount();
     });
     bindTxnSheetAmountFocus();
     els.sheetSaveMore?.addEventListener("click", () => {
@@ -3034,6 +3045,7 @@
       requestAnimationFrame(() => updateFinanceTabFromScroll());
     } else {
       releaseFinanceScrollLock();
+      syncFinanceSheetBodyLock();
     }
   }
 

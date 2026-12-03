@@ -2314,6 +2314,7 @@
       if (label) body.label = label;
       else delete body.label;
       body.mortgageKind = mortgageKind;
+      body.subBucket = mortgageKind;
     }
 
     const result = await api.apiPostJson("/ledger/allocations", body);
