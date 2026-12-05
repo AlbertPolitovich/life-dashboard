@@ -19,16 +19,11 @@ class SheetsError(Exception):
 
 @dataclass
 class PrepareDayResult:
-    month_title: str
-    day: int
-    row: int
-    existed: bool
-    created_tab: bool = False
-    routine_done: dict[str, bool] | None = None
-    sport_filled: dict[str, str] | None = None
-    diary_text: str | None = None
-    diary_day: int | None = None
-    diary_date_display: str | None = None
+    """Ответ prepareDay для Mini App /write (не Sheets row metadata)."""
+
+    date_iso: str
+    month: str
+    row_1based: int
 
 # Колонки J–V листа (1-based), как в apps-script-doGet.gs
 SPORT_WRITE_COLS = frozenset(range(10, 23))
