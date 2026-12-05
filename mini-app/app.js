@@ -7424,9 +7424,19 @@ function collectRoutineValues() {
 
 async function ensureDayRow(date, rowKey) {
   if (state[rowKey]) return state[rowKey];
-  const prep = await apiPost({ action: "prepareDay", date });
-  state[rowKey] = prep.row1Based;
-  return prep.row1Based;
+  try {
+    const prep = await apiPost({ action: "prepareDay", date });
+    state[rowKey] = prep.row1Based;
+    return prep.row1Based;
+  } catch (err) {
+    // Если день уже создали, а prepareDay ответил ошибкой — подхватим row из /day.
+    const data = await fetchDayData(date);
+    if (data?.row1Based) {
+      state[rowKey] = data.row1Based;
+      return data.row1Based;
+    }
+    throw err;
+  }
 }
 
 async function writeRoutineForDate(date, rowKey) {

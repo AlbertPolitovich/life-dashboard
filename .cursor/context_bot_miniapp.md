@@ -40,8 +40,8 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261203-fin-ledger-fix` · `app.js?v=20261203-fin-ledger-fix` · `charts.js?v=20261203-fin-ledger-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261203-fin-ledger-fix` ·
-`ledger.js?v=20261203-fin-ledger-fix` · `diary.js?v=20261203-fin-ledger-fix`
+`styles.css?v=20261205-prepare-day-fix` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261205-prepare-day-fix` ·
+`ledger.js?v=20261205-prepare-day-fix` · `diary.js?v=20261205-prepare-day-fix`
 
 **Эталон UI финансов:** то, что на проде / в `mini-app/finance.js` (+ `charts.js`). Отдельного canvas-мокапа **нет** (был набросок дизайна, файла нет) — не искать `finance-mockup.canvas.tsx`.
 
@@ -55,6 +55,11 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 - `styles.css`: удалено ~3 700 строк мёртвых дублей (~31%), добавлены `overflow-anchor: none` на `.ledger-sections`, `overscroll-behavior: contain` и `dvh`-фолбеки для скроллируемых шитов.
 - `charts.js`: `renderProductMacroDonut` уничтожает предыдущий инстанс Chart.js и рисует без анимации. Cache: `?v=20261203-scroll-perf`.
 - **Колесо даты в Финансах (не откатывать):** в `styles.css` восстановлены базовые стили `.wheel-picker` / `.wheel-col` / `.wheel-item` / `.wheel-spacer` (случайно удалённые в cleanup PR #4 — используются в `#financeTxnSheet`, `#financeExportSheet` и `#financeReminderForm`). В `finance.js` при открытии колеса даты снимается фокус с `#financeSheetAmount`, отключён перехват `pointerdown`/`touchstart`/`blur` по колесу, а `body.finance-sheet-open` синхронизируется единым `syncFinanceSheetBodyLock()`.
+
+## Заполнение продуктивности · декабрь 2026 (не откатывать)
+
+- **`PrepareDayResult` в `api/postgres_store.py`:** поля `date_iso` / `month` / `row_1based` (как в старом `data_store`). После cleanup PR #4 подставили Sheets-форму (`month_title`/`day`/`row`) — `prepareDay` создавал день в БД и падал на return (`TypeError` → `table_not_configured`), поэтому **первый save нового дня** не писал routine/sport; после перезахода `row1Based` уже был с `/day` и повторный save работал.
+- В `ensureDayRow` (`app.js`): если `prepareDay` ошибся, fallback на `GET /day` за `row1Based`. Cache: `?v=20261205-prepare-day-fix`.
 
 ## Ledger · Сапроново · декабрь 2026
 
