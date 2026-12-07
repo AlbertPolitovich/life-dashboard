@@ -3183,11 +3183,31 @@ button.kpi-card:active {
   color: var(--red);
 }
 
-.finance-zone__reminder .finance-mvp-reminder__dismiss {
+.finance-mvp-reminder__dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
+  margin: 0;
   margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hint);
+  font: inherit;
   font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.finance-mvp-reminder__dismiss:active {
+  color: var(--text);
 }
 
 .finance-plan-banner {

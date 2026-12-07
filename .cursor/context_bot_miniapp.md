@@ -40,8 +40,12 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261205-prepare-day-fix` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261205-prepare-day-fix` ·
+`styles.css?v=20261207-reminder-dismiss` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261205-prepare-day-fix` ·
 `ledger.js?v=20261205-prepare-day-fix` · `diary.js?v=20261205-prepare-day-fix`
+
+## Напоминания Финансы/Обзор · дек 2026
+
+- Крестик dismiss (`.finance-mvp-reminder__dismiss`): без серой капсулы (`background: transparent`, `appearance: none`), вертикально по центру строки с текстом. Cache: `?v=20261207-reminder-dismiss`.
 
 **Эталон UI финансов:** то, что на проде / в `mini-app/finance.js` (+ `charts.js`). Отдельного canvas-мокапа **нет** (был набросок дизайна, файла нет) — не искать `finance-mockup.canvas.tsx`.
 
