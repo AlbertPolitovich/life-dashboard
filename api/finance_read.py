@@ -18,7 +18,7 @@ from finance_common import (
     compute_assets_metrics,
     monthly_assets_series,
     ytd_through_month,
-    completed_months_through,
+    completed_month_keys_rolling,
     compute_balance_ytd,
     compute_food_pct,
     ensure_carryover_chain,
@@ -30,6 +30,7 @@ from finance_common import (
     FINANCE_EXPORT_INCOME_SLUGS,
     load_categories,
     month_bounds,
+    month_keys_for_window,
     monthly_balance_series,
     monthly_income_real_series,
     next_reminder,
@@ -41,6 +42,7 @@ from finance_common import (
     transaction_to_api,
     year_bounds_through_month,
 )
+from time_msk import today_msk
 
 
 def build_finance_month_payload(
@@ -73,8 +75,8 @@ def build_finance_month_payload(
 
     groups = build_expense_groups(sums, categories)
 
-    recent_balances = monthly_balance_series(conn, year, month_num, categories)
-    last_four = recent_balances[-4:] if len(recent_balances) > 4 else recent_balances
+    # Последние 4 месяца с переходом через границу года (в январе — дек. прошлого).
+    last_four = monthly_balance_series(conn, year, month_num, categories, limit=4)
 
     reminders = upcoming_reminders(conn, today=today)
     reminder = reminders[0] if reminders else None
@@ -106,6 +108,46 @@ def build_finance_month_payload(
     }
 
 
+def _empty_finance_ytd_payload(year: int) -> dict[str, Any]:
+    empty_assets = {
+        "assetsBase": 0.0,
+        "assetsTarget": 0.0,
+        "assetsActual": 0.0,
+        "assetsGap": 0.0,
+        "assetsGapPct": 0.0,
+        "assetsBaseSources": [],
+    }
+    empty_income = {
+        "real": 0.0,
+        "carryover": 0.0,
+        "total": 0.0,
+        "sources": [],
+    }
+    return {
+        "ok": True,
+        "year": year,
+        "throughMonth": 0,
+        "balanceYtd": 0.0,
+        "carryover": 0.0,
+        "incomeRealTotal": 0.0,
+        "expensesTotal": 0.0,
+        "income": empty_income,
+        "expenses": {"total": 0.0, "groups": []},
+        "avgMonthlyIncome": 0.0,
+        "medianMonthlyIncome": 0.0,
+        "monthsCount": 0,
+        "monthlyIncome": [],
+        "monthlyBalance": [],
+        "foodPctHistory": [],
+        "foodShareHistory": [],
+        "foodShareCompleted": {"corePct": 0.0, "cafePct": 0.0, "monthsCount": 0},
+        "monthlyAssets": [],
+        "avgMonthlyAssetsTarget": 0.0,
+        "assetsYtd": empty_assets,
+        "assetsBreakdownYtd": [],
+    }
+
+
 def build_finance_ytd_payload(
     conn: psycopg.Connection,
     year: int,
@@ -118,6 +160,8 @@ def build_finance_ytd_payload(
     by_id = category_by_id(categories)
     by_slug = category_by_slug(categories)
     through_month = ytd_through_month(year, through_month)
+    if through_month <= 0:
+        return _empty_finance_ytd_payload(year)
 
     ensure_carryover_chain(conn, year, categories)
 
@@ -128,13 +172,28 @@ def build_finance_ytd_payload(
     expenses_total = expenses_from_sums(sums, by_id)
     balance_ytd = round_money(income["carryover"] + income["real"] - expenses_total)
 
-    monthly_income = monthly_income_real_series(conn, year, through_month, categories)
-    stats_through_month = completed_months_through(year, through_month)
-    monthly_income_stats = monthly_income_real_series(conn, year, stats_through_month, categories)
+    # Среднее/медиана: последние 12 завершённых месяцев (через границу года).
+    stats_keys = completed_month_keys_rolling(year, through_month, limit=12)
+    monthly_income_stats = monthly_income_real_series(
+        conn, year, through_month, categories, month_keys=stats_keys
+    )
     avg_income, med_income, months_count = avg_median_income(monthly_income_stats)
-    monthly_balance = monthly_balance_series(conn, year, through_month, categories)
-    food_share = food_share_history(conn, year, through_month, categories)
-    completed_food_share = food_share_history(conn, year, stats_through_month, categories, limit=12)
+    # Графики «последние месяцы»: окно с переходом через год (минимум 5 столбиков).
+    chart_keys = month_keys_for_window(year, through_month, limit=max(through_month, 5))
+    monthly_income = monthly_income_real_series(
+        conn, year, through_month, categories, month_keys=chart_keys
+    )
+    monthly_balance = monthly_balance_series(
+        conn, year, through_month, categories, month_keys=chart_keys
+    )
+    food_share = food_share_history(
+        conn, year, through_month, categories, limit=5, month_keys=month_keys_for_window(
+            year, through_month, limit=5
+        )
+    )
+    completed_food_share = food_share_history(
+        conn, year, through_month, categories, limit=12, month_keys=stats_keys
+    )
     completed_income = sum(num(r.get("incomeReal")) for r in completed_food_share)
     completed_food_core = sum(num(r.get("foodCoreAmount")) for r in completed_food_share)
     completed_food_cafe = sum(num(r.get("foodCafeAmount")) for r in completed_food_share)
@@ -147,7 +206,9 @@ def build_finance_ytd_payload(
         {"month": r["month"], "pct": r["pctWithCafe"], "status": r["statusWithCafe"]}
         for r in food_share
     ]
-    monthly_assets = monthly_assets_series(conn, year, through_month, categories)
+    monthly_assets = monthly_assets_series(
+        conn, year, through_month, categories, month_keys=chart_keys
+    )
     avg_assets_target = avg_monthly_assets_target(monthly_assets)
 
     assets_ytd = (
@@ -327,13 +388,22 @@ def resolve_finance_export_bounds(
     date_from: str | None = None,
     date_to: str | None = None,
     today: date | None = None,
+    year: int | None = None,
 ) -> tuple[date, date, str]:
-    ref = today or date.today()
+    ref = today or today_msk()
     p = period.strip().lower()
     if p == "year":
-        d_from = date(ref.year, 1, 1)
-        d_to = ref
-        label = str(ref.year)
+        y = int(year) if year is not None else ref.year
+        if y < 2000 or y > 2100:
+            raise ValueError("year: 2000…2100")
+        d_from = date(y, 1, 1)
+        if y < ref.year:
+            d_to = date(y, 12, 31)
+        elif y == ref.year:
+            d_to = ref
+        else:
+            d_to = date(y, 1, 1)
+        label = str(y)
     elif p in {"period", "custom"}:
         if not date_from or not date_to:
             raise ValueError("from и to обязательны для period=period")
@@ -401,8 +471,11 @@ def build_finance_export_rows(
     date_from: str | None = None,
     date_to: str | None = None,
     today: date | None = None,
+    year: int | None = None,
 ) -> tuple[list[list[Any]], str]:
-    d_from, d_to, label = resolve_finance_export_bounds(period, date_from, date_to, today)
+    d_from, d_to, label = resolve_finance_export_bounds(
+        period, date_from, date_to, today, year=year
+    )
     categories = load_categories(conn)
     by_slug = category_by_slug(categories)
     totals = sums_by_slug(conn, d_from, d_to)
@@ -439,10 +512,21 @@ def build_finance_export_rows(
 def build_finance_export_rows_year_monthly(
     conn: psycopg.Connection,
     today: date | None = None,
+    year: int | None = None,
 ) -> tuple[list[list[Any]], str]:
-    ref = today or date.today()
-    year = ref.year
-    through_month = ref.month
+    ref = today or today_msk()
+    export_year = int(year) if year is not None else ref.year
+    if export_year < 2000 or export_year > 2100:
+        raise ValueError("year: 2000…2100")
+    year = export_year
+    if year < ref.year:
+        through_month = 12
+    elif year == ref.year:
+        through_month = ref.month
+    else:
+        through_month = 0
+    if through_month <= 0:
+        return [["Категория"], ["Нет данных за выбранный год"]], str(year)
     month_names = [
         "янв",
         "фев",
@@ -505,6 +589,7 @@ def build_finance_export_xlsx(
     date_from: str | None = None,
     date_to: str | None = None,
     today: date | None = None,
+    year: int | None = None,
 ) -> tuple[bytes, str]:
     from io import BytesIO
 
@@ -512,9 +597,13 @@ def build_finance_export_xlsx(
 
     p = period.strip().lower()
     if p == "year":
-        rows, label = build_finance_export_rows_year_monthly(conn, today=today)
+        rows, label = build_finance_export_rows_year_monthly(
+            conn, today=today, year=year
+        )
     else:
-        rows, label = build_finance_export_rows(conn, p, date_from, date_to, today)
+        rows, label = build_finance_export_rows(
+            conn, p, date_from, date_to, today, year=year
+        )
     wb = Workbook()
     ws = wb.active
     ws.title = "Финансы"

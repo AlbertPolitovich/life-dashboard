@@ -996,6 +996,7 @@ def get_finance_export_xlsx(
     period: str = Query("year", description="year | period"),
     date_from: str | None = Query(None, alias="from", description="yyyy-MM-dd"),
     date_to: str | None = Query(None, alias="to", description="yyyy-MM-dd"),
+    year: int | None = Query(None, ge=2000, le=2100, description="год для period=year"),
 ):
     p = period.strip().lower()
     if p not in FINANCE_EXPORT_PERIODS:
@@ -1005,7 +1006,9 @@ def get_finance_export_xlsx(
         )
     try:
         with db_conn() as conn:
-            xlsx_bytes, label = build_finance_export_xlsx(conn, p, date_from, date_to)
+            xlsx_bytes, label = build_finance_export_xlsx(
+                conn, p, date_from, date_to, year=year
+            )
     except ValueError as exc:
         return JSONResponse(status_code=400, content={"ok": False, "error": str(exc)})
     except psycopg.Error as exc:

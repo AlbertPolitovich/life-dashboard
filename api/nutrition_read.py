@@ -23,6 +23,7 @@ from nutrition_common import (  # noqa: E402
     macro_for_grams,
     product_row_to_api,
 )
+from time_msk import today_msk
 
 _SPORT_KIND_LABEL = {
     SportDayKind.REST: "отдых",
@@ -752,7 +753,7 @@ def _export_activity_label(conn: psycopg.Connection, day_iso: str) -> str:
 
 
 def _period_bounds(period: str, today: date | None = None) -> tuple[date, date]:
-    ref = today or date.today()
+    ref = today or today_msk()
     if period == "7d":
         return ref - timedelta(days=6), ref
     if period == "30d":

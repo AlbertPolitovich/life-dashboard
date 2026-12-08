@@ -839,13 +839,17 @@
     return homeCacheMonthKeys().every((mk) => monthCaches.has(mk));
   }
 
-  /** Первый незаполненный день текущего месяца (1-е … вчера). Сегодня не входит. */
+  /** Первый незаполненный день текущего месяца (1-е … вчера). Сегодня не входит.
+   *  1-го числа диапазон месяца пуст — дополнительно проверяем вчера (конец прошлого месяца). */
   function firstUnfilledIsoThisMonth() {
     const monthKey = todayIso().slice(0, 7);
     const yesterday = yesterdayIso();
     const start = new Date(`${monthKey}-01T12:00:00`);
     const end = new Date(`${yesterday}T12:00:00`);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      if (!Number.isNaN(end.getTime()) && end < start && !isFilledDate(yesterday)) {
+        return yesterday;
+      }
       return null;
     }
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {

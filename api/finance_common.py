@@ -8,6 +8,8 @@ from decimal import Decimal
 from statistics import median
 from typing import TYPE_CHECKING, Any
 
+from time_msk import today_msk
+
 if TYPE_CHECKING:
     import psycopg
 
@@ -103,7 +105,45 @@ def month_last_day(year_month: str) -> date:
 
 
 def year_bounds_through_month(year: int, through_month: int) -> tuple[date, date]:
+    if through_month <= 0:
+        # Пустой YTD (будущий год): граница без IllegalMonthError.
+        return date(year, 1, 1), date(year, 1, 1)
     return date(year, 1, 1), date(year, through_month, calendar.monthrange(year, through_month)[1])
+
+
+def shift_year_month(year: int, month: int, delta: int) -> tuple[int, int]:
+    """Сдвиг месяца с переходом через год. month 1–12."""
+    idx = year * 12 + (month - 1) + delta
+    return idx // 12, idx % 12 + 1
+
+
+def months_ending_at(year: int, month: int, count: int) -> list[str]:
+    """Окно из `count` месяцев, заканчивающееся на year-month (включительно)."""
+    if count <= 0 or month <= 0:
+        return []
+    out: list[str] = []
+    for i in range(count - 1, -1, -1):
+        y, m = shift_year_month(year, month, -i)
+        out.append(f"{y:04d}-{m:02d}")
+    return out
+
+
+def month_keys_for_window(
+    year: int,
+    through_month: int,
+    *,
+    limit: int | None = None,
+) -> list[str]:
+    """Месяцы 1..through_month в году, либо последние `limit` с переходом через год."""
+    if through_month <= 0:
+        return []
+    if limit is None:
+        return [f"{year:04d}-{m:02d}" for m in range(1, through_month + 1)]
+    within = [f"{year:04d}-{m:02d}" for m in range(1, through_month + 1)]
+    if len(within) >= limit:
+        return within[-limit:]
+    need = limit - len(within)
+    return months_ending_at(*shift_year_month(year, 1, -1), need) + within
 
 
 def food_status(pct: float) -> str:
@@ -443,11 +483,16 @@ def monthly_income_real_series(
     year: int,
     through_month: int,
     categories: list[dict[str, Any]],
+    *,
+    limit: int | None = None,
+    month_keys: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     by_id = category_by_id(categories)
+    keys = month_keys if month_keys is not None else month_keys_for_window(
+        year, through_month, limit=limit
+    )
     out: list[dict[str, Any]] = []
-    for m in range(1, through_month + 1):
-        ym = f"{year:04d}-{m:02d}"
+    for ym in keys:
         d_from, d_to = month_bounds(ym)
         sums = sum_by_category(conn, d_from, d_to)
         amount = income_real_from_sums(sums, by_id)
@@ -460,11 +505,16 @@ def monthly_balance_series(
     year: int,
     through_month: int,
     categories: list[dict[str, Any]],
+    *,
+    limit: int | None = None,
+    month_keys: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     by_id = category_by_id(categories)
+    keys = month_keys if month_keys is not None else month_keys_for_window(
+        year, through_month, limit=limit
+    )
     out: list[dict[str, Any]] = []
-    for m in range(1, through_month + 1):
-        ym = f"{year:04d}-{m:02d}"
+    for ym in keys:
         d_from, d_to = month_bounds(ym)
         sums = sum_by_category(conn, d_from, d_to)
         income_real = income_real_from_sums(sums, by_id)
@@ -478,12 +528,17 @@ def monthly_assets_series(
     year: int,
     through_month: int,
     categories: list[dict[str, Any]],
+    *,
+    limit: int | None = None,
+    month_keys: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     by_id = category_by_id(categories)
     by_slug = category_by_slug(categories)
+    keys = month_keys if month_keys is not None else month_keys_for_window(
+        year, through_month, limit=limit
+    )
     out: list[dict[str, Any]] = []
-    for m in range(1, through_month + 1):
-        ym = f"{year:04d}-{m:02d}"
+    for ym in keys:
         d_from, d_to = month_bounds(ym)
         sums = sum_by_category(conn, d_from, d_to)
         assets = compute_assets_metrics(sums, by_id, by_slug)
@@ -504,7 +559,7 @@ def ytd_through_month(
     today: date | None = None,
 ) -> int:
     """Сколько месяцев года включать в YTD (1–12); не дальше сегодняшнего месяца."""
-    ref = today or date.today()
+    ref = today or today_msk()
     if through_month is None:
         if year < ref.year:
             return 12
@@ -525,8 +580,8 @@ def completed_months_through(
     *,
     today: date | None = None,
 ) -> int:
-    """Сколько завершенных месяцев можно брать в статистику дохода."""
-    ref = today or date.today()
+    """Сколько завершенных месяцев года можно брать в статистику дохода (без перехода через год)."""
+    ref = today or today_msk()
     if through_month <= 0:
         return 0
     if year < ref.year:
@@ -535,6 +590,27 @@ def completed_months_through(
         return 0
     # Для текущего года исключаем текущий (незавершенный) месяц.
     return max(0, min(through_month, ref.month - 1))
+
+
+def completed_month_keys_rolling(
+    year: int,
+    through_month: int,
+    *,
+    limit: int = 12,
+    today: date | None = None,
+) -> list[str]:
+    """Последние `limit` завершённых месяцев с переходом через границу года."""
+    ref = today or today_msk()
+    if limit <= 0:
+        return []
+    if year > ref.year:
+        return []
+    if year == ref.year:
+        last_m = min(through_month, ref.month - 1)
+        if last_m <= 0:
+            return months_ending_at(year - 1, 12, limit)
+        return months_ending_at(year, last_m, limit)
+    return months_ending_at(year, through_month, min(limit, through_month))
 
 
 def avg_monthly_assets_target(monthly: list[dict[str, Any]]) -> float:
@@ -550,15 +626,18 @@ def food_share_history(
     through_month: int,
     categories: list[dict[str, Any]],
     limit: int = 5,
+    *,
+    month_keys: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     by_id = category_by_id(categories)
     by_slug = category_by_slug(categories)
     eda_id = int(by_slug["eda"]["id"]) if "eda" in by_slug else None
     kafe_id = int(by_slug["kafe"]["id"]) if "kafe" in by_slug else None
+    keys = month_keys if month_keys is not None else month_keys_for_window(
+        year, through_month, limit=limit
+    )
     out: list[dict[str, Any]] = []
-    start = max(1, through_month - limit + 1)
-    for m in range(start, through_month + 1):
-        ym = f"{year:04d}-{m:02d}"
+    for ym in keys:
         d_from, d_to = month_bounds(ym)
         sums = sum_by_category(conn, d_from, d_to)
         income_real = income_real_from_sums(sums, by_id)
@@ -613,7 +692,7 @@ def _as_date(raw: Any) -> date | None:
 
 def reminder_due_on(row: dict[str, Any], ref: date | None = None) -> date | None:
     """Ближайшее наступление: due_date если в будущем, иначе ежемесячно в day_of_month."""
-    ref = ref or date.today()
+    ref = ref or today_msk()
     dom = int(row["day_of_month"])
     stored_due = _as_date(row.get("due_date"))
     if stored_due is not None and stored_due >= ref:
@@ -630,7 +709,7 @@ def reminder_due_on(row: dict[str, Any], ref: date | None = None) -> date | None
 
 
 def reminder_to_api(row: dict[str, Any], ref: date | None = None) -> dict[str, Any]:
-    ref = ref or date.today()
+    ref = ref or today_msk()
     due = reminder_due_on(row, ref)
     return {
         "id": int(row["id"]),
@@ -650,7 +729,7 @@ def upcoming_reminders(
     today: date | None = None,
     within_days: int = 3,
 ) -> list[dict[str, Any]]:
-    ref = today or date.today()
+    ref = today or today_msk()
     rows = conn.execute(
         """
         SELECT r.id, r.day_of_month, r.due_date, r.label, r.amount_hint, r.is_active,

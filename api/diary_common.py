@@ -7,6 +7,7 @@ import re
 from datetime import date
 
 from finance_common import month_bounds
+from time_msk import today_msk
 
 # Синхрон с mini-app/diary.js (wiki / #теги).
 _WIKI_RE = re.compile(r"\[\[([^\]|#^]+)\]\]")
@@ -15,7 +16,7 @@ _HASHTAG_RE = re.compile(r"#([^\s#.,;:!?)\[\]{}<>\"']+)")
 
 def month_elapsed_days(year_month: str, today: date | None = None) -> int:
     """Сколько календарных дней месяца уже наступило (включая сегодня), не больше длины месяца."""
-    ref = today or date.today()
+    ref = today or today_msk()
     start, end = month_bounds(year_month)
     if ref < start:
         return 0

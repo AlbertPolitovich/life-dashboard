@@ -713,11 +713,14 @@
       }
       params.from = fin.exportFromIso;
       params.to = fin.exportToIso;
+    } else {
+      const exportYear = Number((fin.monthKey || currentMonthKey()).slice(0, 4));
+      if (exportYear) params.year = exportYear;
     }
     const label =
       period === "period"
         ? `${fin.exportFromIso}_${fin.exportToIso}`
-        : String(new Date().getFullYear());
+        : String(params.year || new Date().getFullYear());
     const downloadApiFile = api.downloadApiFile;
     if (typeof downloadApiFile === "function") {
       await downloadApiFile("/finance/export.xlsx", params, `finance-${label}.xlsx`);
@@ -1477,10 +1480,16 @@
     const cur = fin.monthKey;
     const prev = shiftMonth(cur, -1);
     const next = shiftMonth(cur, 1);
+    const today = currentMonthKey();
+    const showNext = next <= today;
     els.monthNav.innerHTML = `
       <button type="button" class="finance-month-nav__btn" data-finance-month="${prev}">${esc(monthTitle(prev))}</button>
       <button type="button" class="finance-month-nav__btn is-active" data-finance-month="${cur}" aria-current="true">${esc(monthTitle(cur))}</button>
-      <button type="button" class="finance-month-nav__btn" data-finance-month="${next}">${esc(monthTitle(next))}</button>
+      ${
+        showNext
+          ? `<button type="button" class="finance-month-nav__btn" data-finance-month="${next}">${esc(monthTitle(next))}</button>`
+          : `<span class="finance-month-nav__btn finance-month-nav__btn--disabled" aria-hidden="true"></span>`
+      }
     `;
     els.monthNav.querySelectorAll("[data-finance-month]").forEach((btn) => {
       btn.addEventListener("click", () => changeFinanceMonth(btn.dataset.financeMonth));
@@ -1489,6 +1498,7 @@
 
   async function changeFinanceMonth(ym) {
     if (ym === fin.monthKey) return;
+    if (ym > currentMonthKey()) return;
     fin.monthKey = ym;
     fin.overviewBrowseMonth = ym;
     fin.overviewBrowseYear = Number(ym.slice(0, 4));

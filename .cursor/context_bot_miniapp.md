@@ -40,8 +40,16 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261207-reminder-dismiss` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261205-prepare-day-fix` ·
-`ledger.js?v=20261205-prepare-day-fix` · `diary.js?v=20261205-prepare-day-fix`
+`styles.css?v=20261207-reminder-dismiss` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261208-month-year` ·
+`ledger.js?v=20261208-month-year` · `diary.js?v=20261208-month-year`
+
+## Смена месяца/года · дек 2026 (не откатывать)
+
+- Sport-цели на любой год ≥2026; `/month` и `/week` upsert целей и для уже созданного месяца (докладка sport в 2027-01).
+- Finance YTD: `through_month==0` → пустая сводка; навигация не показывает будущий месяц; avg/медиана/графики — окно через границу года.
+- `today_msk()` вместо `date.today()` в finance/diary/ledger/nutrition.
+- Ledger YoY скрыт до апреля текущего года; export «Год» принимает `year`.
+- Дневник 1-го числа: статус смотрит ещё и вчера (прошлый месяц).
 
 ## Напоминания Финансы/Обзор · дек 2026
 

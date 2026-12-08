@@ -83,14 +83,8 @@ def _goal_map(goals: list[dict]) -> dict[str, float]:
 
 
 def build_month_payload(conn: psycopg.Connection, month_key: str) -> dict:
-    month_row = conn.execute(
-        "SELECT id FROM months WHERE year_month = %s",
-        (month_key,),
-    ).fetchone()
-    if month_row is None:
-        month_id = ensure_month_record(conn, month_key)
-    else:
-        month_id = month_row["id"]
+    # Всегда upsert целей (в т.ч. sport): месяц мог быть создан без sport-целей.
+    month_id = ensure_month_record(conn, month_key)
 
     routine_facts = conn.execute(
         """

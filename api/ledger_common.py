@@ -7,6 +7,8 @@ from decimal import Decimal
 from statistics import median
 from typing import TYPE_CHECKING, Any
 
+from time_msk import today_msk
+
 if TYPE_CHECKING:
     import psycopg
 
@@ -178,7 +180,7 @@ def build_car_mileage_years(
     Возвращает (stored_api, display_api) — display = stored + текущий год владения
     после последней закрытой годовщины (in-progress или ещё не сохранённый закрытый).
     """
-    ref = ref or date.today()
+    ref = ref or today_msk()
     stored_api: list[dict[str, Any]] = []
     baseline_km = int(purchase_km) if purchase_km is not None else 0
 

@@ -68,14 +68,8 @@ def overlapping_month_keys(week_start: date, week_end: date) -> list[str]:
 
 
 def month_goals_by_sphere(conn: psycopg.Connection, month_key: str) -> dict[str, int]:
-    month_row = conn.execute(
-        "SELECT id FROM months WHERE year_month = %s",
-        (month_key,),
-    ).fetchone()
-    if month_row is None:
-        month_id = ensure_month_record(conn, month_key)
-    else:
-        month_id = month_row["id"]
+    # Upsert целей и для уже существующего месяца (докладка sport, если пусто).
+    month_id = ensure_month_record(conn, month_key)
     goals = conn.execute(
         """
         SELECT target_key, value

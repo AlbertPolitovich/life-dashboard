@@ -772,6 +772,9 @@
   }
 
   function renderOverviewYoyLine(year, allTotal, series) {
+    // В начале года полный прошлый год ≠ текущий неполный: скрываем до апреля.
+    const monthNow = new Date().getMonth() + 1;
+    if (year === currentYear() && monthNow < 4) return "";
     const prev = series.find((y) => y.year === year - 1);
     if (!prev?.total) return "";
     const pct = Math.round(((allTotal - prev.total) / prev.total) * 100);

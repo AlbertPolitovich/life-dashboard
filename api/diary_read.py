@@ -14,6 +14,7 @@ from diary_common import (
     normalize_diary_body,
 )
 from finance_common import month_bounds
+from time_msk import today_msk
 
 
 def _row_date_iso(value: object) -> str:
@@ -28,7 +29,7 @@ def build_diary_month_payload(
     *,
     today: date | None = None,
 ) -> dict:
-    ref = today or date.today()
+    ref = today or today_msk()
     start, end = month_bounds(year_month)
 
     rows = conn.execute(
@@ -124,7 +125,7 @@ def build_diary_suggest_tokens(
     today: date | None = None,
 ) -> dict:
     """Теги и [[wiki]] из записей за последние `days` дней (для предложки)."""
-    ref = today or date.today()
+    ref = today or today_msk()
     window = max(1, min(int(days), 120))
     since = ref - timedelta(days=window - 1)
 
