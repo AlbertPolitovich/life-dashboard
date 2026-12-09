@@ -7528,3 +7528,231 @@ body {
   color: var(--hint);
   font-variant-numeric: tabular-nums;
 }
+
+.wife-cal-zone__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-zone__open:active {
+  opacity: 0.7;
+}
+
+.wife-cal-zone__open-chev {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--link);
+  line-height: 1;
+}
+
+.wife-cal-zone__status {
+  cursor: pointer;
+}
+
+/* Month flow screen */
+.flow-screen--wife-cal {
+  margin: 0 calc(-1 * var(--pad-x));
+  padding: 0 0 16px;
+  background: var(--chrome);
+}
+
+.flow-screen--wife-cal[hidden] {
+  display: none;
+}
+
+.wife-cal-month-chrome {
+  background: var(--chrome);
+  padding: 12px var(--pad-x) 8px;
+}
+
+.wife-cal-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.wife-cal-month-nav__title {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month-nav__title:active {
+  background: var(--secondary);
+}
+
+.wife-cal-month-nav__chev {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--link);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month-nav__chev:active {
+  background: var(--secondary);
+}
+
+.wife-cal-month__years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.wife-cal-month__years[hidden] {
+  display: none;
+}
+
+.wife-cal-month__year-btn {
+  min-width: 56px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month__year-btn.is-active {
+  background: var(--link);
+  border-color: var(--link);
+  color: var(--btn-text);
+}
+
+.wife-cal-month {
+  padding: 0 var(--pad-x) 8px;
+  background: var(--chrome);
+}
+
+.wife-cal-month__table {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.wife-cal-month__weekdays,
+.wife-cal-month__week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.wife-cal-month__weekday {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--hint);
+  padding: 2px 0 6px;
+}
+
+.wife-cal-month__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month__cell:active {
+  opacity: 0.75;
+}
+
+.wife-cal-month__day-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 36px;
+  gap: 2px;
+  padding: 3px 4px;
+  border-radius: 8px;
+}
+
+.wife-cal-month__num {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wife-cal-month__cell.is-outside .wife-cal-month__num {
+  color: var(--hint);
+  opacity: 0.45;
+  font-weight: 400;
+}
+
+.wife-cal-month__cell.is-today:not(.is-selected) .wife-cal-month__num {
+  color: var(--link);
+  font-weight: 700;
+}
+
+.wife-cal-month__cell.is-selected .wife-cal-month__day-wrap {
+  background: var(--link);
+}
+
+.wife-cal-month__cell.is-selected .wife-cal-month__num {
+  color: var(--btn-text);
+  font-weight: 600;
+}
+
+.wife-cal-month__cell.is-selected .wife-cal__mark {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.wife-cal-month-agenda-block {
+  margin: 4px var(--pad-x) 0;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.wife-cal-month-agenda-block__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wife-cal-month-agenda-block .wife-cal__agenda {
+  padding: 0;
+}

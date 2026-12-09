@@ -28,7 +28,7 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261209-wife-cal-week" />
+  <link rel="stylesheet" href="styles.css?v=20261209-wife-cal-month" />
 </head>
 <body>
   <div class="web-login" id="webLoginGate" hidden>
@@ -119,7 +119,10 @@
       <article class="wife-cal-zone" id="wifeCalZoneBtn" hidden aria-label="Календарь">
         <div class="wife-cal-zone__card">
           <div class="wife-cal-zone__head">
-            <p class="wife-cal-zone__label">Календарь</p>
+            <button type="button" class="wife-cal-zone__open" id="wifeCalZoneOpenBtn" aria-label="Открыть месяц">
+              <p class="wife-cal-zone__label">Календарь</p>
+              <span class="wife-cal-zone__open-chev" aria-hidden="true">›</span>
+            </button>
             <div class="wife-cal-zone__nav">
               <button type="button" class="wife-cal-zone__chev" id="wifeCalWeekPrev" aria-label="Предыдущая неделя">‹</button>
               <span class="wife-cal-zone__range" id="wifeCalWeekLabel">—</span>
@@ -490,6 +493,24 @@
       <div class="diary-cal" id="diaryCalWrap" aria-label="Календарь дневника"></div>
     </section>
 
+    <section class="flow-screen flow-screen--wife-cal" id="flowWifeCal" hidden>
+      <div class="wife-cal-month-chrome">
+        <div class="wife-cal-month-nav">
+          <button type="button" class="wife-cal-month-nav__chev" id="wifeCalMonthPrev" aria-label="Предыдущий месяц">‹</button>
+          <button type="button" class="wife-cal-month-nav__title" id="wifeCalMonthTitleBtn" aria-label="Выбрать год">
+            <span id="wifeCalMonthTitle">—</span>
+          </button>
+          <button type="button" class="wife-cal-month-nav__chev" id="wifeCalMonthNext" aria-label="Следующий месяц">›</button>
+        </div>
+        <div class="wife-cal-month__years" id="wifeCalYearPicker" hidden></div>
+      </div>
+      <div class="wife-cal-month" id="wifeCalMonthWrap" aria-label="Календарь на месяц"></div>
+      <div class="wife-cal-month-agenda-block">
+        <p class="wife-cal-month-agenda-block__title" id="wifeCalMonthAgendaTitle">—</p>
+        <div class="wife-cal__agenda" id="wifeCalMonthAgenda" aria-label="События дня"></div>
+      </div>
+    </section>
+
     <section class="flow-screen" id="flowDiaryEditor" hidden>
       <textarea class="diary-editor__textarea" id="diaryEditorTextarea" data-keyboard="text" placeholder="Что было важным в этот день…"></textarea>
       <div class="diary-wiki-suggest" id="diaryWikiSuggest" hidden role="listbox" aria-label="Недавние ссылки"></div>
@@ -817,7 +838,7 @@
   <script src="finance.js?v=20261209-txn-sheet-sticky"></script>
   <script src="diary.js?v=20261208-month-year"></script>
   <script src="ledger.js?v=20261208-month-year"></script>
-  <script src="wife-calendar.js?v=20261209-wife-cal-week"></script>
-  <script src="app.js?v=20261209-wife-cal-week"></script>
+  <script src="wife-calendar.js?v=20261209-wife-cal-month"></script>
+  <script src="app.js?v=20261209-wife-cal-month"></script>
 </body>
 </html>
