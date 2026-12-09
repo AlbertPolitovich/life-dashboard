@@ -7470,6 +7470,7 @@ body {
   height: 5px;
   border-radius: 50%;
   flex-shrink: 0;
+  background: var(--red);
 }
 
 .wife-cal__day.is-selected .wife-cal__mark {

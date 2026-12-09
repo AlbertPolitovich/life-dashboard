@@ -294,24 +294,15 @@
     return `${a.getDate()} ${MONTH_SHORT[a.getMonth()]} – ${b.getDate()} ${MONTH_SHORT[b.getMonth()]}`;
   }
 
-  function dayMarksHtml(iso, compact) {
+  function dayMarksHtml(iso) {
     const list = eventsFor(iso);
-    const emptyCls = compact
-      ? "wife-cal__marks wife-cal__marks--empty"
-      : "wife-cal__marks wife-cal__marks--empty";
-    if (!list.length) return `<span class="${emptyCls}"></span>`;
-    const colors = [];
-    const max = compact ? 3 : 4;
-    for (const ev of list) {
-      const c = ev.color || "#3685bf";
-      if (!colors.includes(c)) colors.push(c);
-      if (colors.length >= max) break;
+    if (!list.length) {
+      return `<span class="wife-cal__marks wife-cal__marks--empty"></span>`;
     }
+    // One red mark for any events (no per-event colors on the grid/strip)
     return (
       `<span class="wife-cal__marks" aria-hidden="true">` +
-      colors
-        .map((c) => `<span class="wife-cal__mark" style="background:${c}"></span>`)
-        .join("") +
+      `<span class="wife-cal__mark"></span>` +
       `</span>`
     );
   }
@@ -370,7 +361,7 @@
           ` aria-label="${WEEKDAYS[i]} ${d.getDate()}${count ? `, событий: ${count}` : ""}">` +
           `<span class="wife-cal__dow">${WEEKDAYS[i]}</span>` +
           `<span class="wife-cal__num">${d.getDate()}</span>` +
-          `${dayMarksHtml(iso, true)}</button>`
+          `${dayMarksHtml(iso)}</button>`
         );
       })
       .join("");
@@ -489,7 +480,7 @@
           ` aria-label="${d.getDate()}${count ? `, событий: ${count}` : ""}">` +
           `<span class="wife-cal-month__day-wrap">` +
           `<span class="wife-cal-month__num">${d.getDate()}</span>` +
-          `${dayMarksHtml(iso, false)}</span></button>`;
+          `${dayMarksHtml(iso)}</span></button>`;
       });
       rows += `<div class="wife-cal-month__week">${cells}</div>`;
     });
