@@ -7354,6 +7354,7 @@ body {
 }
 
 .wife-cal-zone__nav {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -7531,28 +7532,25 @@ body {
 }
 
 .wife-cal-zone__open {
-  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0;
+  min-height: 36px;
+  margin: -4px 0 -2px -4px;
+  padding: 4px 8px 4px 4px;
   border: none;
+  border-radius: 8px;
   background: none;
   font: inherit;
   color: inherit;
+  text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 .wife-cal-zone__open:active {
-  opacity: 0.7;
-}
-
-.wife-cal-zone__open-chev {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--link);
-  line-height: 1;
+  background: var(--secondary);
 }
 
 .wife-cal-zone__status {
