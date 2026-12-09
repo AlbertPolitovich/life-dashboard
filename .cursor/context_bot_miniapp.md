@@ -40,8 +40,15 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261209-txn-sheet-sticky` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261209-txn-sheet-sticky` ·
+`styles.css?v=20261209-wife-cal-week` · `app.js?v=20261209-wife-cal-week` · `wife-calendar.js?v=20261209-wife-cal-week` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261209-txn-sheet-sticky` ·
 `ledger.js?v=20261208-month-year` · `diary.js?v=20261208-month-year`
+
+## Календарь жены · недельный виджет · дек 2026
+
+- Home-карточка `#wifeCalZoneBtn` между Дневником и Ledger: полоска Пн–Вс + agenda выбранного дня, цвета из backup hex.
+- Данные: `api/data/wife_calendar.json` → `GET /wife-calendar` (`wife_calendar_read.py`). **Без миграций БД.**
+- Обновление: новый My Calendar backup → `python3 scripts/import_wife_calendar.py …` (full replace) → деплой Selectel. См. Project store `docs/wife-calendar-refresh.md`.
+- v1 read-only; месяц / двухсторонний sync / клон Komorebi UI — не делали.
 
 ## Шит Расход/Доход sticky · дек 2026 (не откатывать)
 

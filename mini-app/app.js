@@ -1896,6 +1896,7 @@ async function refreshHomeZones(zoneOpts, monthKey, seq) {
     window.LifeFinance?.loadHome?.({ monthKey, ...zoneOpts }),
     window.LifeLedger?.loadHome?.(zoneOpts),
     window.LifeDiary?.renderHome?.(zoneOpts),
+    window.LifeWifeCalendar?.renderHome?.(zoneOpts),
   ]);
 }
 
@@ -7670,6 +7671,12 @@ async function bootstrap() {
       monthNamesShort: MONTH_NAMES_SHORT,
       setElHidden,
       setScreen,
+    });
+  }
+  if (window.LifeWifeCalendar) {
+    window.LifeWifeCalendar.init({
+      apiGet,
+      setElHidden,
     });
   }
   setScreen("home");

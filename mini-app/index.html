@@ -28,7 +28,7 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261209-txn-sheet-sticky" />
+  <link rel="stylesheet" href="styles.css?v=20261209-wife-cal-week" />
 </head>
 <body>
   <div class="web-login" id="webLoginGate" hidden>
@@ -114,6 +114,21 @@
             </div>
           </button>
           <button type="button" class="diary-zone__compact-cal" id="diaryZoneCalBtnB" aria-label="Открыть календарь">›</button>
+        </div>
+      </article>
+      <article class="wife-cal-zone" id="wifeCalZoneBtn" hidden aria-label="Календарь">
+        <div class="wife-cal-zone__card">
+          <div class="wife-cal-zone__head">
+            <p class="wife-cal-zone__label">Календарь</p>
+            <div class="wife-cal-zone__nav">
+              <button type="button" class="wife-cal-zone__chev" id="wifeCalWeekPrev" aria-label="Предыдущая неделя">‹</button>
+              <span class="wife-cal-zone__range" id="wifeCalWeekLabel">—</span>
+              <button type="button" class="wife-cal-zone__chev" id="wifeCalWeekNext" aria-label="Следующая неделя">›</button>
+            </div>
+          </div>
+          <p class="wife-cal-zone__status" id="wifeCalStatus">—</p>
+          <div class="wife-cal__strip" id="wifeCalWeekStrip" role="tablist" aria-label="Дни недели"></div>
+          <div class="wife-cal__agenda" id="wifeCalAgenda" aria-label="События дня"></div>
         </div>
       </article>
       <article class="ledger-zone" id="ledgerZoneBtn" hidden aria-label="Ledger">
@@ -802,6 +817,7 @@
   <script src="finance.js?v=20261209-txn-sheet-sticky"></script>
   <script src="diary.js?v=20261208-month-year"></script>
   <script src="ledger.js?v=20261208-month-year"></script>
-  <script src="app.js?v=20261205-prepare-day-fix"></script>
+  <script src="wife-calendar.js?v=20261209-wife-cal-week"></script>
+  <script src="app.js?v=20261209-wife-cal-week"></script>
 </body>
 </html>
