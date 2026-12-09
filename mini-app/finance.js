@@ -97,6 +97,7 @@
     sheetCategoryId: null,
     sheetShowAll: false,
     sheetWheelOpen: false,
+    txnKbInsetBound: false,
     deleteTxnId: null,
     categoryDrill: null,
     homeReminders: [],
@@ -483,11 +484,34 @@
     updateTxnDateBtn();
   }
 
+  function syncTxnSheetKeyboardInset() {
+    const root = document.documentElement;
+    if (!els.sheet || els.sheet.hidden) {
+      root.style.setProperty("--finance-kb-inset", "0px");
+      return;
+    }
+    const vv = window.visualViewport;
+    if (!vv) {
+      root.style.setProperty("--finance-kb-inset", "0px");
+      return;
+    }
+    const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    root.style.setProperty("--finance-kb-inset", `${inset}px`);
+  }
+
+  function bindTxnSheetKeyboardInset() {
+    if (fin.txnKbInsetBound) return;
+    fin.txnKbInsetBound = true;
+    const sync = () => syncTxnSheetKeyboardInset();
+    window.visualViewport?.addEventListener("resize", sync);
+    window.visualViewport?.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+  }
+
   function openTxnSheetWheel() {
     if (!els.sheetWheelWrap) return;
     fin.sheetWheelOpen = true;
     els.sheetAmount?.blur?.();
-    els.sheetNote?.blur?.();
     els.sheetWheelWrap.hidden = false;
     if (els.sheetDateBtn) els.sheetDateBtn.setAttribute("aria-expanded", "true");
     renderTxnWheel();
@@ -2711,11 +2735,6 @@
         ) {
           return;
         }
-        if (t === els.sheetNote) {
-          e.preventDefault();
-          if (!fin.sheetWheelOpen) focusTxnSheetAmount();
-          return;
-        }
         if (!fin.sheetWheelOpen && t.closest("button")) {
           e.preventDefault();
         }
@@ -2797,18 +2816,20 @@
       els.sheetAmountWrap.classList.toggle("finance-sheet__amount-wrap--expense", kind !== "income");
     }
     if (els.sheetAmount) els.sheetAmount.value = "";
-    if (els.sheetNote) els.sheetNote.value = "";
     initTxnWheel(loadLastTxnDate());
     closeTxnSheetWheel();
     renderSheetChips();
     if (els.sheet) {
       els.sheet.hidden = false;
       syncFinanceSheetBodyLock();
+      bindTxnSheetKeyboardInset();
+      syncTxnSheetKeyboardInset();
     }
     window.LifeInputKeyboards?.sync(els.sheet);
     requestAnimationFrame(() => {
       focusTxnSheetAmount();
       requestAnimationFrame(focusTxnSheetAmount);
+      syncTxnSheetKeyboardInset();
     });
   }
 
@@ -2816,8 +2837,8 @@
     closeTxnSheetWheel();
     if (els.sheet) els.sheet.hidden = true;
     els.sheetAmount?.blur?.();
-    els.sheetNote?.blur?.();
     syncFinanceSheetBodyLock();
+    syncTxnSheetKeyboardInset();
     window.LifePageScrollLock?.unlock?.();
     fin.sheetShowAll = false;
   }
@@ -2841,9 +2862,6 @@
       amount,
       kind: fin.sheetKind,
     };
-    if (fin.sheetKind === "income" && els.sheetNote?.value?.trim()) {
-      body.note = els.sheetNote.value.trim();
-    }
     await api.apiPostJson("/finance/transactions", body);
     saveLastTxnDate(txDate);
     if (fin.appScreen === "detailFinance") {
@@ -2918,7 +2936,6 @@
     els.sheetAmount = $("financeSheetAmount");
     els.sheetChips = $("financeSheetChips");
     els.sheetMore = $("financeSheetMore");
-    els.sheetNote = $("financeSheetNote");
     els.sheetDateBtn = $("financeSheetDateBtn");
     els.sheetWheelWrap = $("financeSheetWheelWrap");
     els.sheetWheelDay = $("financeSheetWheelDay");

@@ -28,7 +28,7 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261207-reminder-dismiss" />
+  <link rel="stylesheet" href="styles.css?v=20261209-txn-sheet-sticky" />
 </head>
 <body>
   <div class="web-login" id="webLoginGate" hidden>
@@ -612,35 +612,39 @@
 
   <div class="finance-sheet" id="financeTxnSheet" hidden>
     <button type="button" class="finance-sheet__backdrop" id="financeSheetBackdrop" aria-label="Закрыть"></button>
-    <div class="finance-sheet__panel" role="dialog" aria-labelledby="financeSheetTitle">
-      <div class="finance-sheet__handle" aria-hidden="true"></div>
-      <div class="finance-sheet__head">
-        <p class="finance-sheet__title" id="financeSheetTitle">Новый расход</p>
-        <button type="button" class="finance-sheet__close" id="financeSheetClose" aria-label="Закрыть">×</button>
-      </div>
-      <div class="finance-sheet__amount-wrap finance-sheet__amount-wrap--expense" id="financeSheetAmountWrap">
-        <input class="finance-sheet__amount" id="financeSheetAmount" inputmode="decimal" placeholder="0 ₽" aria-label="Сумма" />
-      </div>
-      <p class="finance-sheet__label">Категория</p>
-      <div class="finance-sheet__chips" id="financeSheetChips"></div>
-      <div class="finance-sheet__more" id="financeSheetMore" hidden></div>
-      <div class="finance-sheet__date-row">
-        <span class="finance-sheet__date-label">Дата</span>
-        <button type="button" class="finance-sheet__date-btn" id="financeSheetDateBtn" aria-expanded="false">—</button>
-      </div>
-      <div class="finance-sheet__wheel-wrap" id="financeSheetWheelWrap" hidden>
-        <div class="wheel-picker wheel-picker--compact" id="financeSheetWheel">
-          <div class="wheel-picker__frame"></div>
-          <div class="wheel-col" id="financeSheetWheelDay"></div>
-          <div class="wheel-col" id="financeSheetWheelMonth"></div>
-          <div class="wheel-col" id="financeSheetWheelYear"></div>
+    <div class="finance-sheet__panel finance-sheet__panel--txn" role="dialog" aria-labelledby="financeSheetTitle">
+      <div class="finance-sheet__sticky-top">
+        <div class="finance-sheet__handle" aria-hidden="true"></div>
+        <div class="finance-sheet__head">
+          <p class="finance-sheet__title" id="financeSheetTitle">Новый расход</p>
+          <button type="button" class="finance-sheet__close" id="financeSheetClose" aria-label="Закрыть">×</button>
+        </div>
+        <div class="finance-sheet__amount-wrap finance-sheet__amount-wrap--expense" id="financeSheetAmountWrap">
+          <input class="finance-sheet__amount" id="financeSheetAmount" inputmode="decimal" placeholder="0 ₽" aria-label="Сумма" />
+        </div>
+        <div class="finance-sheet__date-row">
+          <span class="finance-sheet__date-label">Дата</span>
+          <button type="button" class="finance-sheet__date-btn" id="financeSheetDateBtn" aria-expanded="false">—</button>
+        </div>
+        <div class="finance-sheet__wheel-wrap" id="financeSheetWheelWrap" hidden>
+          <div class="wheel-picker wheel-picker--compact" id="financeSheetWheel">
+            <div class="wheel-picker__frame"></div>
+            <div class="wheel-col" id="financeSheetWheelDay"></div>
+            <div class="wheel-col" id="financeSheetWheelMonth"></div>
+            <div class="wheel-col" id="financeSheetWheelYear"></div>
+          </div>
         </div>
       </div>
-      <input class="finance-sheet__note" id="financeSheetNote" type="text" data-keyboard="text" placeholder="Заметка (необязательно)" />
-      <hr class="finance-sheet__divider" />
-      <div class="finance-sheet__actions">
-        <button type="button" class="finance-sheet__btn finance-sheet__btn--secondary" id="financeSheetSaveMore">Сохр. + ещё</button>
-        <button type="button" class="finance-sheet__btn finance-sheet__btn--primary" id="financeSheetDone">Готово</button>
+      <div class="finance-sheet__scroll" id="financeSheetScroll">
+        <p class="finance-sheet__label">Категория</p>
+        <div class="finance-sheet__chips" id="financeSheetChips"></div>
+        <div class="finance-sheet__more" id="financeSheetMore" hidden></div>
+      </div>
+      <div class="finance-sheet__sticky-foot">
+        <div class="finance-sheet__actions">
+          <button type="button" class="finance-sheet__btn finance-sheet__btn--secondary" id="financeSheetSaveMore">Сохр. + ещё</button>
+          <button type="button" class="finance-sheet__btn finance-sheet__btn--primary" id="financeSheetDone">Готово</button>
+        </div>
       </div>
     </div>
   </div>
@@ -795,7 +799,7 @@
   </div>
 
   <script src="charts.js?v=20261205-prepare-day-fix"></script>
-  <script src="finance.js?v=20261208-month-year"></script>
+  <script src="finance.js?v=20261209-txn-sheet-sticky"></script>
   <script src="diary.js?v=20261208-month-year"></script>
   <script src="ledger.js?v=20261208-month-year"></script>
   <script src="app.js?v=20261205-prepare-day-fix"></script>

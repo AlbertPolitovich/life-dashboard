@@ -4665,6 +4665,51 @@ button.kpi-card:active {
   box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.12);
 }
 
+/* Расход/доход: сумма и кнопки закреплены, скролл только категорий */
+#financeTxnSheet {
+  padding-bottom: var(--finance-kb-inset, 0px);
+}
+
+#financeTxnSheet .finance-sheet__panel--txn {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  max-height: min(92vh, calc(100vh - var(--finance-kb-inset, 0px)));
+  max-height: min(92dvh, calc(100dvh - var(--finance-kb-inset, 0px)));
+}
+
+#financeTxnSheet .finance-sheet__sticky-top {
+  flex-shrink: 0;
+  padding-top: 8px;
+  background: var(--card);
+}
+
+#financeTxnSheet .finance-sheet__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+
+#financeTxnSheet .finance-sheet__sticky-foot {
+  flex-shrink: 0;
+  padding: 0 0 calc(10px + var(--safe-bottom));
+  background: var(--card);
+  border-top: 1px solid var(--border);
+}
+
+#financeTxnSheet .finance-sheet__label {
+  margin-top: 4px;
+}
+
+#financeTxnSheet .finance-sheet__actions {
+  padding-top: 10px;
+}
+
 .finance-sheet__handle {
   width: 36px;
   height: 4px;
@@ -4804,30 +4849,6 @@ button.kpi-card:active {
 
 .finance-sheet__wheel-wrap[hidden] {
   display: none !important;
-}
-
-.finance-sheet__note {
-  display: block;
-  width: calc(100% - 32px);
-  margin: 0 16px 8px;
-  padding: 7px 12px;
-  border: none;
-  border-radius: 8px;
-  background: var(--bg);
-  font-size: 16px;
-  color: var(--text);
-}
-
-.finance-sheet__note::placeholder {
-  color: var(--hint);
-  font-style: italic;
-}
-
-.finance-sheet__divider {
-  border: none;
-  height: 1px;
-  margin: 0;
-  background: var(--border);
 }
 
 .finance-sheet__actions {
