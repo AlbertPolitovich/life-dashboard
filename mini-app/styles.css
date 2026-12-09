@@ -7314,3 +7314,444 @@ body {
   font-size: 12px;
   color: var(--hint);
 }
+
+/* ─────────────────────────────────────────────
+   Календарь жены — недельный виджет на Home
+   ───────────────────────────────────────────── */
+
+.wife-cal-zone {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.wife-cal-zone[hidden] {
+  display: none;
+}
+
+.wife-cal-zone__card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.wife-cal-zone__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px 2px 12px;
+}
+
+.wife-cal-zone__label {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--hint);
+}
+
+.wife-cal-zone__nav {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wife-cal-zone__range {
+  min-width: 88px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wife-cal-zone__chev {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--link);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-zone__chev:active {
+  background: var(--secondary);
+}
+
+.wife-cal-zone__status {
+  margin: 0;
+  padding: 0 12px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.wife-cal__strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+
+.wife-cal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 2px 4px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal__day:active {
+  background: var(--secondary);
+}
+
+.wife-cal__day.is-selected {
+  background: var(--link);
+  color: var(--btn-text);
+}
+
+.wife-cal__day.is-selected .wife-cal__dow {
+  color: var(--btn-text);
+  opacity: 0.85;
+}
+
+.wife-cal__day.is-today:not(.is-selected) .wife-cal__num {
+  color: var(--link);
+  font-weight: 700;
+}
+
+.wife-cal__dow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--hint);
+  line-height: 1;
+}
+
+.wife-cal__num {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.wife-cal__marks {
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  min-height: 5px;
+  margin-top: 2px;
+}
+
+.wife-cal__marks--empty {
+  min-height: 5px;
+}
+
+.wife-cal__mark {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--red);
+}
+
+.wife-cal__day.is-selected .wife-cal__mark {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.wife-cal__agenda {
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wife-cal__empty {
+  margin: 0;
+  padding: 4px 0 2px;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.wife-cal__event {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.wife-cal__event-bar {
+  width: 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  align-self: stretch;
+  min-height: 28px;
+}
+
+.wife-cal__event-body {
+  min-width: 0;
+  flex: 1;
+  padding: 2px 0;
+}
+
+.wife-cal__event-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wife-cal__event-time {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+}
+
+.wife-cal-zone__open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin: -4px 0 -2px -4px;
+  padding: 4px 8px 4px 4px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-zone__open:active {
+  background: var(--secondary);
+}
+
+.wife-cal-zone__status {
+  cursor: pointer;
+}
+
+/* Month flow screen */
+.flow-screen--wife-cal {
+  margin: 0 calc(-1 * var(--pad-x));
+  padding: 0 0 16px;
+  background: var(--chrome);
+}
+
+.flow-screen--wife-cal[hidden] {
+  display: none;
+}
+
+.wife-cal-month-chrome {
+  background: var(--chrome);
+  padding: 12px var(--pad-x) 8px;
+}
+
+.wife-cal-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.wife-cal-month-nav__title {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month-nav__title:active {
+  background: var(--secondary);
+}
+
+.wife-cal-month-nav__chev {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--link);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month-nav__chev:active {
+  background: var(--secondary);
+}
+
+.wife-cal-month__years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.wife-cal-month__years[hidden] {
+  display: none;
+}
+
+.wife-cal-month__year-btn {
+  min-width: 56px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month__year-btn.is-active {
+  background: var(--link);
+  border-color: var(--link);
+  color: var(--btn-text);
+}
+
+.wife-cal-month {
+  padding: 0 var(--pad-x) 8px;
+  background: var(--chrome);
+}
+
+.wife-cal-month__table {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.wife-cal-month__weekdays,
+.wife-cal-month__week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.wife-cal-month__weekday {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--hint);
+  padding: 2px 0 6px;
+}
+
+.wife-cal-month__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wife-cal-month__cell:active {
+  opacity: 0.75;
+}
+
+.wife-cal-month__day-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 36px;
+  gap: 2px;
+  padding: 3px 4px;
+  border-radius: 8px;
+}
+
+.wife-cal-month__num {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wife-cal-month__cell.is-outside .wife-cal-month__num {
+  color: var(--hint);
+  opacity: 0.45;
+  font-weight: 400;
+}
+
+.wife-cal-month__cell.is-today:not(.is-selected) .wife-cal-month__num {
+  color: var(--link);
+  font-weight: 700;
+}
+
+.wife-cal-month__cell.is-selected .wife-cal-month__day-wrap {
+  background: var(--link);
+}
+
+.wife-cal-month__cell.is-selected .wife-cal-month__num {
+  color: var(--btn-text);
+  font-weight: 600;
+}
+
+.wife-cal-month__cell.is-selected .wife-cal__mark {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.wife-cal-month-agenda-block {
+  margin: 4px var(--pad-x) 0;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.wife-cal-month-agenda-block__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wife-cal-month-agenda-block .wife-cal__agenda {
+  padding: 0;
+}

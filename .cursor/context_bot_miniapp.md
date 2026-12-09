@@ -40,8 +40,15 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261209-txn-sheet-sticky` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261209-txn-sheet-sticky` ·
+`styles.css?v=20261209-wife-cal-month` · `app.js?v=20261209-wife-cal-month` · `wife-calendar.js?v=20261209-wife-cal-month` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261209-txn-sheet-sticky` ·
 `ledger.js?v=20261208-month-year` · `diary.js?v=20261208-month-year`
+
+## Календарь жены · неделя + месяц · дек 2026
+
+- Home `#wifeCalZoneBtn`: полоска Пн–Вс + agenda; тап по заголовку/›/статусу/списку → `#flowWifeCal` (месяц, ‹ ›, тап по названию месяца → выбор года).
+- Данные: `api/data/wife_calendar.json` → `GET /wife-calendar`. **Без миграций БД.**
+- Обновление: backup → `python3 scripts/import_wife_calendar.py …` → деплой. Project store `docs/wife-calendar-refresh.md`.
+- Read-only; не клон Komorebi / без two-way sync.
 
 ## Шит Расход/Доход sticky · дек 2026 (не откатывать)
 

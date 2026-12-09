@@ -93,6 +93,7 @@ from ledger_write import (
     update_car_odometer,
     upsert_asset,
 )
+from wife_calendar_read import build_wife_calendar_payload
 
 load_dotenv()
 
@@ -1538,6 +1539,15 @@ async def post_diary_day(payload: dict[str, Any] = Body(default_factory=dict)):
         )
     status = 200 if result.get("ok") else 400
     return JSONResponse(status_code=status, content=result)
+
+
+@app.get("/wife-calendar")
+def get_wife_calendar():
+    """Read-only snapshot from api/data/wife_calendar.json (no DB)."""
+    payload = build_wife_calendar_payload()
+    if payload.get("ok") is False:
+        return JSONResponse(status_code=500, content=payload)
+    return JSONResponse(content=payload)
 
 
 @app.delete("/diary/day")

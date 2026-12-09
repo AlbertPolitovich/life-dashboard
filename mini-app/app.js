@@ -22,6 +22,7 @@ const DETAIL_TITLE = {
   detailLedger: "Ledger",
   diaryCalendar: "Дневник",
   diaryEditor: "Дневник",
+  wifeCalendar: "Календарь",
 };
 
 const MACRO_COLORS = {
@@ -1896,6 +1897,7 @@ async function refreshHomeZones(zoneOpts, monthKey, seq) {
     window.LifeFinance?.loadHome?.({ monthKey, ...zoneOpts }),
     window.LifeLedger?.loadHome?.(zoneOpts),
     window.LifeDiary?.renderHome?.(zoneOpts),
+    window.LifeWifeCalendar?.renderHome?.(zoneOpts),
   ]);
 }
 
@@ -5860,6 +5862,9 @@ function navigateBack() {
   if (window.LifeDiary?.navigateBack?.()) {
     return;
   }
+  if (window.LifeWifeCalendar?.navigateBack?.()) {
+    return;
+  }
   if (window.LifeLedger?.navigateBack?.()) {
     return;
   }
@@ -5961,6 +5966,7 @@ function setScreen(screen, opts = {}) {
   }
 
   window.LifeDiary?.onScreenChange?.(screen, { homeFresh });
+  window.LifeWifeCalendar?.onScreenChange?.(screen, { homeFresh });
   updateCtaForScreen();
   syncTelegramBackButton();
 
@@ -7668,6 +7674,13 @@ async function bootstrap() {
       todayIso,
       monthNames: MONTH_NAMES,
       monthNamesShort: MONTH_NAMES_SHORT,
+      setElHidden,
+      setScreen,
+    });
+  }
+  if (window.LifeWifeCalendar) {
+    window.LifeWifeCalendar.init({
+      apiGet,
       setElHidden,
       setScreen,
     });
