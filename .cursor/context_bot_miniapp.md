@@ -40,8 +40,12 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261207-reminder-dismiss` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261208-month-year` ·
+`styles.css?v=20261209-txn-sheet-sticky` · `app.js?v=20261205-prepare-day-fix` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261209-txn-sheet-sticky` ·
 `ledger.js?v=20261208-month-year` · `diary.js?v=20261208-month-year`
+
+## Шит Расход/Доход sticky · дек 2026 (не откатывать)
+
+- `#financeTxnSheet`: сумма и дата закреплены сверху, кнопки «Сохр. + ещё» / «Готово» — снизу (над клавиатурой через `--finance-kb-inset` + `visualViewport`), скролл только средней зоны категорий. Поле «Заметка» убрано из UI и payload. Cache: `?v=20261209-txn-sheet-sticky`.
 
 ## Смена месяца/года · дек 2026 (не откатывать)
 

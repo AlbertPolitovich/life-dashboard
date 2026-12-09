@@ -5,8 +5,12 @@
 **Прод:** https://dash.svodbot.ru/mini-app/  
 **Локально:** `docker compose up -d` → `cd api && ./run.sh`  
 **Деплой:** `./deploy/deploy-dual.sh selectel`  
-**Cache-bust:** `finance.js?v=20260821-export-name` (в `index.html`)  
+**Cache-bust:** `finance.js?v=20261209-txn-sheet-sticky` · `styles.css?v=20261209-txn-sheet-sticky`  
 **Эталон UI:** прод / `mini-app/finance.js` — canvas-мокапа нет.
+
+## Шит Расход/Доход sticky · дек 2026 (не откатывать)
+
+- `#financeTxnSheet`: сумма+дата сверху, категории в средней скролл-зоне, «Сохр. + ещё»/«Готово» снизу над клавиатурой (`--finance-kb-inset`). Поле «Заметка» убрано из UI и из payload сохранения (API note по-прежнему опционален).
 
 ## Сделано недавно (август 2026, не откатывать)
 
