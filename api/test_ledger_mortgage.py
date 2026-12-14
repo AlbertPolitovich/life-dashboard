@@ -64,23 +64,28 @@ class MortgageBalanceTests(unittest.TestCase):
                 self.assertTrue(result["usedBalanceOverride"])
                 self.assertFalse(result["principalEstimated"])
 
-    def test_early_transfer_waits_until_due_date(self):
+    def test_early_transfer_debits_on_payment_date_not_schedule_day(self):
+        """После снимка банка перевод 12–14-го списывает остаток в день оплаты, не 15-го."""
         payments = [payment("2026-11-13"), payment("2026-12-13")]
-        before = self.compute("2026-12-13", monthly_payments=payments)
-        self.assertEqual(before["outstandingBalance"], 99967.61)
-        self.assertEqual(before["paymentDetails"][-1]["applied"], 0)
-        self.assertTrue(before["paymentDetails"][-1]["isPending"])
-        self.assertEqual(bank_paid_payment_nos(self.schedule, payments, date(2026, 12, 13)), {2})
+        on_pay = self.compute("2026-12-13", monthly_payments=payments)
+        self.assertEqual(on_pay["outstandingBalance"], 98967.61)
+        self.assertEqual(on_pay["principalRemaining"], 98967.61)
+        self.assertEqual(on_pay["paymentDetails"][-1]["applied"], 1000)
+        self.assertEqual(on_pay["paymentDetails"][-1]["debitDate"], "2026-12-13")
+        self.assertFalse(on_pay["paymentDetails"][-1]["isPending"])
+        self.assertEqual(on_pay["lastMatchedPaymentNo"], 3)
+        self.assertEqual(bank_paid_payment_nos(self.schedule, payments, date(2026, 12, 13)), {2, 3})
 
-        due = self.compute("2026-12-15", monthly_payments=payments)
-        self.assertEqual(due["outstandingBalance"], 99000.32)
-        self.assertEqual(due["principalRemaining"], 99000.32)
-        self.assertTrue(due["usedBalanceOverride"])
-        self.assertEqual(due["paymentDetails"][-1]["applied"], 1000)
-        self.assertEqual(due["paymentDetails"][-1]["earlyExtra"], 0)
+        two_days_later = self.compute("2026-12-15", monthly_payments=payments)
+        self.assertEqual(two_days_later["principalRemaining"], 98967.61)
+        self.assertEqual(two_days_later["outstandingBalance"], 99000.15)
+        self.assertTrue(two_days_later["usedBalanceOverride"])
+        self.assertEqual(two_days_later["paymentDetails"][-1]["applied"], 1000)
+        self.assertEqual(two_days_later["paymentDetails"][-1]["earlyExtra"], 0)
         self.assertEqual(bank_paid_payment_nos(self.schedule, payments, date(2026, 12, 15)), {2, 3})
 
     def test_transfer_already_on_account_when_balance_is_taken(self):
+        # Снимок в день перевода (≥ даты перевода) → списание по графику 15-го, как у банка.
         result = self.compute(
             "2026-12-15",
             monthly_payments=[payment("2026-11-13"), payment("2026-12-13")],
@@ -94,17 +99,16 @@ class MortgageBalanceTests(unittest.TestCase):
         transfers = [payment("2026-11-13"), payment("2026-12-13", 500), payment("2026-12-14", 600)]
         result = self.compute("2026-12-15", monthly_payments=transfers)
         first, second = result["paymentDetails"][-2:]
-        self.assertEqual(first["interestApplied"], 490.73)
+        self.assertEqual(first["interestApplied"], 458.02)
         self.assertEqual(second["applied"], 500)
-        self.assertEqual(result["principalRemaining"], 99000.32)
+        self.assertEqual(result["principalRemaining"], 98983.96)
 
     def test_incomplete_installment_remains_unpaid_in_schedule(self):
         transfers = [payment("2026-11-13"), payment("2026-12-13", 500)]
         result = self.compute("2026-12-15", monthly_payments=transfers)
         self.assertEqual(result["lastMatchedPaymentNo"], 2)
-        self.assertEqual(result["principalRemaining"], 99500.32)
+        self.assertEqual(result["principalRemaining"], 99467.61)
         self.assertEqual(bank_paid_payment_nos(self.schedule, transfers, date(2026, 12, 15)), {2})
-
     def test_new_balance_is_authoritative_even_if_reported_amount_differs_from_replay(self):
         state = self.compute("2026-12-02", principal_override=97000)
         self.assertEqual(state["outstandingBalance"], 97000)
