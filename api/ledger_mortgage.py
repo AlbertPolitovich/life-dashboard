@@ -76,16 +76,25 @@ def _monthly_transfers(
         already_funded = funded.get(no, ZERO)
         payable = min(transferred, planned - already_funded)
         funded[no] = already_funded + payable
-        yield _MonthlyTransfer(tx_date, max(due, tx_date), due, plan, transferred, payable, funded[no] == planned)
+        # debit_date заполняется в replay_bank_mortgage (факт после снимка / график до него).
+        yield _MonthlyTransfer(tx_date, tx_date, due, plan, transferred, payable, funded[no] == planned)
+
+
+def _mortgage_apply_date(transfer: _MonthlyTransfer, snapshot_date: date | None) -> date:
+    """После снимка банка — день перевода; до/в день снимка — день графика, чтобы снимок не ломался."""
+    if snapshot_date is not None and transfer.transfer_date <= snapshot_date:
+        return max(transfer.due_date, transfer.transfer_date)
+    return transfer.transfer_date
 
 
 def bank_paid_payment_nos(
     schedule: list[dict[str, Any]], payments: list[dict[str, Any]], as_of: date
 ) -> set[int]:
+    # Оплачен по факту перевода (уже отфильтрован as_of в _monthly_transfers).
     return {
         row.plan["paymentNo"]
         for row in _monthly_transfers(schedule, payments, as_of)
-        if row.fully_funded and row.debit_date <= as_of
+        if row.fully_funded
     }
 
 
@@ -149,7 +158,7 @@ def replay_bank_mortgage(
     snapshot_date: date | None,
     as_of: date,
 ) -> dict[str, Any]:
-    """График задаёт даты списаний, переводы — наличие средств; превышение не является досрочкой."""
+    """График — плановые суммы; после снимка банка списание в день перевода, не ждать 15-е."""
     state = _Balance(_decimal(principal_initial), rate_pct / 100, start_date, start_date)
     prior_plan = {row["paymentNo"]: prev for prev, row in zip(schedule, schedule[1:])}
     details: list[dict[str, Any]] = []
@@ -158,14 +167,21 @@ def replay_bank_mortgage(
     transferred = applied = extra_total = ZERO
     principal_estimated = False
 
+    uses_snapshot = (
+        snapshot_total is not None and snapshot_total >= 0
+        and snapshot_date is not None and start_date <= snapshot_date <= as_of
+    )
+    apply_snapshot = snapshot_date if uses_snapshot else None
+
     for row in _monthly_transfers(schedule, monthly_payments, as_of):
-        if row.debit_date < start_date:
+        apply_date = _mortgage_apply_date(row, apply_snapshot)
+        if apply_date < start_date:
             continue
         transferred += row.transferred
-        pending = row.debit_date > as_of
+        pending = apply_date > as_of
         detail = {
             "txDate": row.transfer_date.isoformat(),
-            "debitDate": row.debit_date.isoformat(),
+            "debitDate": apply_date.isoformat(),
             "isPending": pending,
             "transferred": float(row.transferred),
             "applied": 0.0,
@@ -182,7 +198,7 @@ def replay_bank_mortgage(
         }
         details.append(detail)
         if not pending and row.payable > 0:
-            events.append((row.debit_date, 0, (row, detail)))
+            events.append((apply_date, 0, (row, detail)))
             if row.fully_funded:
                 matched_nos.add(row.plan["paymentNo"])
 
@@ -193,10 +209,6 @@ def replay_bank_mortgage(
         if day and start_date <= day <= as_of and amount > 0:
             events.append((day, 1, amount))
 
-    uses_snapshot = (
-        snapshot_total is not None and snapshot_total >= 0
-        and snapshot_date is not None and start_date <= snapshot_date <= as_of
-    )
     if uses_snapshot:
         events.append((snapshot_date, 2, _decimal(snapshot_total)))
 
