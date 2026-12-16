@@ -1,16 +1,16 @@
 {
   "ok": true,
   "timezone": "Europe/Moscow",
-  "importedAt": "2026-12-09T16:31:44+03:00",
+  "importedAt": "2026-12-16T16:17:56+03:00",
   "source": {
     "app": "MyCalendar",
     "appVersion": "2.1.0",
     "formatVersion": 1,
     "platform": "iOS",
-    "exportedAt": 1796819834569,
-    "file": "backup_mycalendar_2026_12_09_03_37_14.json"
+    "exportedAt": 1797401009386,
+    "file": "backup_mycalendar_2026_12_16_09_03_29.json"
   },
-  "eventCount": 616,
+  "eventCount": 625,
   "events": [
     {
       "id": 7,
@@ -7129,6 +7129,18 @@
       "color": "#ffe8f5"
     },
     {
+      "id": 707,
+      "title": "спа",
+      "allDay": true,
+      "date": "2026-12-15",
+      "endDate": "2026-12-15",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ff1884"
+    },
+    {
       "id": 687,
       "title": "людмила с семьей кп",
       "allDay": false,
@@ -7141,15 +7153,27 @@
       "color": "#ffe8f5"
     },
     {
-      "id": 697,
-      "title": "наталья",
-      "allDay": true,
+      "id": 705,
+      "title": "софа",
+      "allDay": false,
+      "date": "2026-12-16",
+      "endDate": "2026-12-16",
+      "start": "2026-12-16T12:00:00+03:00",
+      "end": "2026-12-16T13:00:00+03:00",
+      "startHm": "12:00",
+      "endHm": "13:00",
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 714,
+      "title": "ксюша сорокина",
+      "allDay": false,
       "date": "2026-12-18",
       "endDate": "2026-12-18",
-      "start": null,
-      "end": null,
-      "startHm": null,
-      "endHm": null,
+      "start": "2026-12-18T12:00:00+03:00",
+      "end": "2026-12-18T13:00:00+03:00",
+      "startHm": "12:00",
+      "endHm": "13:00",
       "color": "#ffe8f5"
     },
     {
@@ -7273,6 +7297,18 @@
       "color": "#ffe8f5"
     },
     {
+      "id": 713,
+      "title": "маник",
+      "allDay": true,
+      "date": "2026-12-29",
+      "endDate": "2026-12-29",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ff1884"
+    },
+    {
       "id": 695,
       "title": "валерия",
       "allDay": true,
@@ -7285,16 +7321,16 @@
       "color": "#ffe8f5"
     },
     {
-      "id": 664,
-      "title": "анастасия лопушан",
-      "allDay": false,
-      "date": "2026-12-31",
-      "endDate": "2026-12-31",
-      "start": "2026-12-31T15:00:00+03:00",
-      "end": "2026-12-31T16:00:00+03:00",
-      "startHm": "15:00",
-      "endHm": "16:00",
-      "color": "#ffe8f5"
+      "id": 710,
+      "title": "узловая",
+      "allDay": true,
+      "date": "2027-01-03",
+      "endDate": "2027-01-05",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#a3d9f1"
     },
     {
       "id": 691,
@@ -7333,16 +7369,88 @@
       "color": "#ffe8f5"
     },
     {
-      "id": 625,
-      "title": "савелий",
+      "id": 706,
+      "title": "ольга причинина",
+      "allDay": false,
+      "date": "2027-01-09",
+      "endDate": "2027-01-09",
+      "start": "2027-01-09T12:00:00+03:00",
+      "end": "2027-01-09T22:00:00+03:00",
+      "startHm": "12:00",
+      "endHm": "22:00",
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 711,
+      "title": "оксана архиреева",
       "allDay": true,
-      "date": "2027-02-21",
-      "endDate": "2027-02-21",
+      "date": "2027-01-10",
+      "endDate": "2027-01-10",
       "start": null,
       "end": null,
       "startHm": null,
       "endHm": null,
-      "color": "#99dbd0"
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 708,
+      "title": "инна",
+      "allDay": true,
+      "date": "2027-01-12",
+      "endDate": "2027-01-12",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 712,
+      "title": "аня Борис Федор",
+      "allDay": false,
+      "date": "2027-01-16",
+      "endDate": "2027-01-16",
+      "start": "2027-01-16T12:00:00+03:00",
+      "end": "2027-01-16T13:00:00+03:00",
+      "startHm": "12:00",
+      "endHm": "13:00",
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 697,
+      "title": "наталья ильинское-усово",
+      "allDay": false,
+      "date": "2027-01-17",
+      "endDate": "2027-01-17",
+      "start": "2027-01-17T12:00:00+03:00",
+      "end": "2027-01-17T13:00:00+03:00",
+      "startHm": "12:00",
+      "endHm": "13:00",
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 709,
+      "title": "даша и Леша (дарья пвгеньевна)",
+      "allDay": false,
+      "date": "2027-02-07",
+      "endDate": "2027-02-07",
+      "start": "2027-02-07T10:00:00+03:00",
+      "end": "2027-02-07T11:00:00+03:00",
+      "startHm": "10:00",
+      "endHm": "11:00",
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 625,
+      "title": "савелий",
+      "allDay": true,
+      "date": "2027-02-21",
+      "endDate": "2027-02-22",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffcc9c"
     },
     {
       "id": 601,
