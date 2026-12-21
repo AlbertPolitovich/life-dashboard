@@ -21,6 +21,8 @@ from finance_common import (
     completed_month_keys_rolling,
     compute_balance_ytd,
     compute_food_pct,
+    apply_effective_carryover,
+    effective_year_carryover,
     ensure_carryover_chain,
     expenses_from_sums,
     food_share_history,
@@ -65,6 +67,8 @@ def build_finance_month_payload(
     sums = sum_by_category(conn, d_from, d_to)
 
     income = build_income_payload(sums, categories, by_id)
+    if month_num == 1:
+        apply_effective_carryover(income, effective_year_carryover(conn, year, categories))
     expenses_total = expenses_from_sums(sums, by_id)
     balance_month = round_money(income["real"] - expenses_total)
     balance_ytd = compute_balance_ytd(conn, year, month_num, categories)
@@ -169,6 +173,7 @@ def build_finance_ytd_payload(
     sums = sum_by_category(conn, d_from, d_to)
 
     income = build_income_payload(sums, categories, by_id)
+    apply_effective_carryover(income, effective_year_carryover(conn, year, categories))
     expenses_total = expenses_from_sums(sums, by_id)
     balance_ytd = round_money(income["carryover"] + income["real"] - expenses_total)
 

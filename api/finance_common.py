@@ -26,7 +26,6 @@ FINANCE_EXPORT_INCOME_SLUGS = (
     "other",
 )
 FINANCE_EXPORT_CARRYOVER_SLUG = "carryover"
-CARRYOVER_AUTO_SOURCE = "carryover_auto"
 FINANCE_EXPORT_EXPENSE_SLUGS = (
     "assets_10",
     "kvartplata",
@@ -213,18 +212,6 @@ def expenses_from_sums(
     return total
 
 
-def carryover_from_sums(
-    sums: dict[int, float],
-    by_id: dict[int, dict[str, Any]],
-) -> float:
-    total = 0.0
-    for cid, amount in sums.items():
-        cat = by_id.get(cid)
-        if cat and cat["kind"] == "carryover":
-            total += amount
-    return total
-
-
 def slug_amount(sums: dict[int, float], by_id: dict[int, dict[str, Any]], slug: str) -> float:
     for cid, amount in sums.items():
         cat = by_id.get(cid)
@@ -296,102 +283,59 @@ def finance_min_year(conn: psycopg.Connection) -> int | None:
     return int(row["y"])
 
 
+def explicit_year_carryover(
+    conn: psycopg.Connection,
+    year: int,
+    categories: list[dict[str, Any]],
+) -> float | None:
+    """Сумма явных проводок «Остаток» за год; None — проводок нет."""
+    cat = category_by_slug(categories).get(FINANCE_EXPORT_CARRYOVER_SLUG)
+    if not cat:
+        return None
+    row = conn.execute(
+        """
+        SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n
+        FROM finance_transactions
+        WHERE category_id = %s AND tx_date >= %s AND tx_date <= %s
+        """,
+        (int(cat["id"]), date(year, 1, 1), date(year, 12, 31)),
+    ).fetchone()
+    if not row or int(row["n"] or 0) == 0:
+        return None
+    return round_money(num(row["total"]))
+
+
+def effective_year_carryover(
+    conn: psycopg.Connection,
+    year: int,
+    categories: list[dict[str, Any]],
+) -> float:
+    """Остаток на январь: явная проводка или закрытие прошлого года (в т.ч. минус)."""
+    explicit = explicit_year_carryover(conn, year, categories)
+    if explicit is not None:
+        return explicit
+    min_year = finance_min_year(conn)
+    if min_year is None or year <= min_year:
+        return 0.0
+    return compute_balance_ytd(conn, year - 1, 12, categories)
+
+
+def apply_effective_carryover(
+    income: dict[str, Any],
+    carryover: float,
+) -> dict[str, Any]:
+    income["carryover"] = round_money(carryover)
+    income["total"] = round_money(num(income.get("real")) + income["carryover"])
+    return income
+
+
 def ensure_carryover_chain(
     conn: psycopg.Connection,
     through_year: int,
     categories: list[dict[str, Any]],
 ) -> None:
-    """Перенос balance YTD прошлого года в «Остаток» января (carryover_auto)."""
-    by_slug = category_by_slug(categories)
-    carryover_cat = by_slug.get(FINANCE_EXPORT_CARRYOVER_SLUG)
-    if not carryover_cat:
-        return
-
-    min_year = finance_min_year(conn)
-    if min_year is None or through_year <= min_year:
-        return
-
-    carryover_cat_id = int(carryover_cat["id"])
-    has_auto = conn.execute(
-        "SELECT 1 FROM finance_transactions WHERE source = %s LIMIT 1",
-        (CARRYOVER_AUTO_SOURCE,),
-    ).fetchone()
-    if has_auto:
-        years = [through_year]
-    else:
-        years = list(range(min_year + 1, through_year + 1))
-
-    changed = False
-    for year in years:
-        if year <= min_year:
-            continue
-        if _ensure_january_carryover(conn, year, carryover_cat_id, categories):
-            changed = True
-    if changed:
-        conn.commit()
-
-
-def _ensure_january_carryover(
-    conn: psycopg.Connection,
-    year: int,
-    carryover_cat_id: int,
-    categories: list[dict[str, Any]],
-) -> bool:
-    prev_balance = compute_balance_ytd(conn, year - 1, 12, categories)
-    target = round_money(prev_balance)
-    jan_ym = f"{year:04d}-01"
-    d_from, d_to = month_bounds(jan_ym)
-    tx_date = month_last_day(jan_ym)
-
-    rows = conn.execute(
-        """
-        SELECT id, amount, source
-        FROM finance_transactions
-        WHERE category_id = %s AND tx_date >= %s AND tx_date <= %s
-        ORDER BY id
-        """,
-        (carryover_cat_id, d_from, d_to),
-    ).fetchall()
-
-    if target == 0:
-        deleted = False
-        for row in rows:
-            if row["source"] == CARRYOVER_AUTO_SOURCE:
-                conn.execute("DELETE FROM finance_transactions WHERE id = %s", (int(row["id"]),))
-                deleted = True
-        return deleted
-
-    if rows:
-        keep_id = int(rows[0]["id"])
-        changed = num(rows[0]["amount"]) != target or rows[0]["source"] != CARRYOVER_AUTO_SOURCE
-        if changed:
-            conn.execute(
-                """
-                UPDATE finance_transactions
-                SET amount = %s, source = %s, tx_date = %s
-                WHERE id = %s
-                """,
-                (Decimal(str(target)), CARRYOVER_AUTO_SOURCE, tx_date, keep_id),
-            )
-        for row in rows[1:]:
-            conn.execute("DELETE FROM finance_transactions WHERE id = %s", (int(row["id"]),))
-            changed = True
-        return changed
-
-    conn.execute(
-        """
-        INSERT INTO finance_transactions (tx_date, category_id, amount, income_note, source)
-        VALUES (%s, %s, %s, %s, %s)
-        """,
-        (
-            tx_date,
-            carryover_cat_id,
-            Decimal(str(target)),
-            f"остаток {year - 1}",
-            CARRYOVER_AUTO_SOURCE,
-        ),
-    )
-    return True
+    """Остаток читается из прошлого года; в схему без миграции минус/carryover_auto не пишем."""
+    return
 
 
 def build_income_sources(
@@ -472,7 +416,18 @@ def compute_balance_ytd(
     by_id = category_by_id(categories)
     d_from, d_to = year_bounds_through_month(year, through_month)
     sums = sum_by_category(conn, d_from, d_to)
-    carryover = carryover_from_sums(sums, by_id)
+    if through_month <= 0:
+        carryover = 0.0
+    else:
+        explicit = explicit_year_carryover(conn, year, categories)
+        if explicit is not None:
+            carryover = explicit
+        else:
+            min_year = finance_min_year(conn)
+            if min_year is None or year <= min_year:
+                carryover = 0.0
+            else:
+                carryover = compute_balance_ytd(conn, year - 1, 12, categories)
     income_real = income_real_from_sums(sums, by_id)
     expenses = expenses_from_sums(sums, by_id)
     return round_money(carryover + income_real - expenses)

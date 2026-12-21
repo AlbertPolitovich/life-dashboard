@@ -957,14 +957,30 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
 
+  const MONTH_NAMES_FALLBACK = [
+    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+  ];
+  const MONTH_NAMES_SHORT_FALLBACK = [
+    "янв", "фев", "мар", "апр", "май", "июн",
+    "июл", "авг", "сен", "окт", "ноя", "дек",
+  ];
+
+  function monthIndex(ym) {
+    const m = Number(String(ym || "").slice(5, 7)) - 1;
+    return m >= 0 && m <= 11 ? m : -1;
+  }
+
   function monthTitle(ym) {
-    const m = Number(ym.slice(5, 7)) - 1;
-    return monthNames[m] || ym;
+    const m = monthIndex(ym);
+    if (m < 0) return String(ym || "");
+    return monthNames[m] || MONTH_NAMES_FALLBACK[m] || String(ym);
   }
 
   function monthShort(ym) {
-    const m = Number(ym.slice(5, 7)) - 1;
-    return monthNamesShort[m] || ym.slice(5, 7);
+    const m = monthIndex(ym);
+    if (m < 0) return String(ym || "").slice(5, 7);
+    return monthNamesShort[m] || MONTH_NAMES_SHORT_FALLBACK[m] || String(ym).slice(5, 7);
   }
 
   function categoriesByKind(kind) {
@@ -1504,16 +1520,10 @@
     const cur = fin.monthKey;
     const prev = shiftMonth(cur, -1);
     const next = shiftMonth(cur, 1);
-    const today = currentMonthKey();
-    const showNext = next <= today;
     els.monthNav.innerHTML = `
       <button type="button" class="finance-month-nav__btn" data-finance-month="${prev}">${esc(monthTitle(prev))}</button>
       <button type="button" class="finance-month-nav__btn is-active" data-finance-month="${cur}" aria-current="true">${esc(monthTitle(cur))}</button>
-      ${
-        showNext
-          ? `<button type="button" class="finance-month-nav__btn" data-finance-month="${next}">${esc(monthTitle(next))}</button>`
-          : `<span class="finance-month-nav__btn finance-month-nav__btn--disabled" aria-hidden="true"></span>`
-      }
+      <button type="button" class="finance-month-nav__btn" data-finance-month="${next}">${esc(monthTitle(next))}</button>
     `;
     els.monthNav.querySelectorAll("[data-finance-month]").forEach((btn) => {
       btn.addEventListener("click", () => changeFinanceMonth(btn.dataset.financeMonth));
@@ -1522,7 +1532,6 @@
 
   async function changeFinanceMonth(ym) {
     if (ym === fin.monthKey) return;
-    if (ym > currentMonthKey()) return;
     fin.monthKey = ym;
     fin.overviewBrowseMonth = ym;
     fin.overviewBrowseYear = Number(ym.slice(0, 4));
@@ -1641,11 +1650,9 @@
       return;
     }
     const m = fin.overviewBrowseMonth;
-    const today = currentMonthKey();
     await ensureOverviewMonthData(m);
     ensureOverviewMonthData(shiftMonth(m, -1));
-    const next = shiftMonth(m, 1);
-    if (next <= today) ensureOverviewMonthData(next);
+    ensureOverviewMonthData(shiftMonth(m, 1));
   }
 
   async function cycleOverviewSwipe(dir) {
@@ -1658,14 +1665,7 @@
       fin.overviewBrowseYear = years[next];
     } else {
       const browse = fin.overviewBrowseMonth || fin.monthKey || currentMonthKey();
-      const today = currentMonthKey();
-      if (dir > 0) {
-        const next = shiftMonth(browse, 1);
-        if (next > today) return;
-        fin.overviewBrowseMonth = next;
-      } else {
-        fin.overviewBrowseMonth = shiftMonth(browse, -1);
-      }
+      fin.overviewBrowseMonth = shiftMonth(browse, dir > 0 ? 1 : -1);
     }
     fin.overviewIncomeOpen = false;
     fin.overviewExpensesExpanded = false;
