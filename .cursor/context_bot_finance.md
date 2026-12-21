@@ -5,8 +5,13 @@
 **Прод:** https://dash.svodbot.ru/mini-app/  
 **Локально:** `docker compose up -d` → `cd api && ./run.sh`  
 **Деплой:** `./deploy/deploy-dual.sh selectel`  
-**Cache-bust:** `finance.js?v=20261209-txn-sheet-sticky` · `styles.css?v=20261209-txn-sheet-sticky`  
+**Cache-bust:** `finance.js?v=20261221-month-nav-jan` · `styles.css?v=20261209-txn-sheet-sticky`  
 **Эталон UI:** прод / `mini-app/finance.js` — canvas-мокапа нет.
+
+## Чипы месяца через год · дек 2026
+
+- Ряд `[предыдущий | текущий | следующий]` всегда с русской подписью. С декабря 2026 следующая пилюля — **Январь** (2027), не пустой чип.
+- Следующий месяц снова кликабелен (план на январь). YTD будущего года — пустая сводка, без 500.
 
 ## Шит Расход/Доход sticky · дек 2026 (не откатывать)
 
@@ -158,7 +163,7 @@ YTD бота **−95 461**. Касса−долги **−96 406**; хвос�
 
 - GET: `/finance/month`, `/finance/ytd`, `/finance/plan`, `/finance/categories`, `/finance/transactions`, `/finance/reminders`, `/finance/export.xlsx`
 - POST/PATCH/DELETE: transactions, plan, reminders
-- Важное: `ensure_carryover_chain()` пересчитывает перенос только в рамках текущего года.
+- Остаток января: если явной проводки нет, берётся закрытие прошлого года (может быть минус). Автозапись `carryover_auto` не делаем — в схеме `amount > 0` и source только `manual`/`excel_import`.
 
 ## Новый чат
 
