@@ -4,11 +4,17 @@
 
 **Прод:** https://dash.svodbot.ru/mini-app/ · локально: http://127.0.0.1:8765/mini-app/
 
-**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261203-scroll-perf` · `styles.css?v=20261203-scroll-perf` · `app.js?v=20261203-scroll-perf`
+**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261226-repair-cats` · `styles.css?v=20261226-repair-cats` · `app.js?v=20261209-wife-cal-title`
 
 **Деплой:** `./deploy/deploy-dual.sh selectel` · bump `?v=` в `index.html`
 
 ---
+
+## Сапроново · ремонт · категории (декабрь 2026)
+
+- Категории ремонта: `plumbing` Сантехника · `furniture` Мебель · `appliances` Бытовая техника. Пишутся в `ledger_allocations.sub_bucket`.
+- Вкладка **Ремонт**: карточки **Сантехника / Мебель / Бытовая техника** показывают уже существующие строки ремонта, отфильтрованные по `sub_bucket`. Новые allocations не создаются и строки не дублируются. Пустая категория остаётся на экране. **Без категории** — только если есть ремонт с пустым `sub_bucket`. **Разное** и **Всего** без изменений. График ремонта по-прежнему сумма `repair` + `misc` за год.
+- Выбор категории — в форме распределения, пункт «Без категории» = пустой `sub_bucket`.
 
 ## Сапроново · ипотека и банковская сверка (декабрь 2026)
 

@@ -896,6 +896,47 @@
       </div>`;
   }
 
+  function repairCategoryKey(subBucket) {
+    return REPAIR_CATEGORY_LABELS[subBucket] ? subBucket : "";
+  }
+
+  function groupRepairAllocations(allocations) {
+    const grouped = { plumbing: [], furniture: [], appliances: [], "": [] };
+    (allocations || []).forEach((a) => {
+      if (a.bucket && a.bucket !== "repair") return;
+      grouped[repairCategoryKey(a.subBucket)].push(a);
+    });
+    return grouped;
+  }
+
+  function sumRepairAllocations(items) {
+    return (items || []).reduce((acc, a) => acc + (Number(a.amount) || 0), 0);
+  }
+
+  function renderRepairAllocList(items) {
+    if (!items.length) {
+      return `<p class="ledger-fallback">Пока нет трат</p>`;
+    }
+    return `<div class="ledger-repair-cat__list">${items
+      .map((a) => {
+        const label = String(a.label || "").trim();
+        return `
+          <div class="ledger-repair-cat__row">
+            <p class="ledger-repair-cat__title">${esc(formatTxDate(a.txDate))} · ${esc(formatRub(a.amount))}</p>
+            ${label ? `<p class="ledger-repair-cat__sub">${esc(label)}</p>` : ""}
+          </div>`;
+      })
+      .join("")}</div>`;
+  }
+
+  function renderRepairCategoryBlock(label, items) {
+    return `
+      <div class="ledger-chart-card ledger-repair-cat">
+        ${renderApartmentKpiTile(label, sumRepairAllocations(items), "finance-tile--repair")}
+        ${renderRepairAllocList(items)}
+      </div>`;
+  }
+
   function renderMonthlyBarBlock(label, monthly, stats, chartId, emptyText) {
     const hasData = (monthly || []).some((m) => Number(m.total) > 0);
     const statsBlock =
@@ -1042,26 +1083,23 @@
     const allTime = summary?.allTimeTotals || {};
     const repairAll = Number(allTime.repair) || 0;
     const misc = Number(allTime.misc) || 0;
-    const categoryTotals = {};
-    (led.detailRepairAllocations || []).forEach((a) => {
-      if (REPAIR_CATEGORY_LABELS[a.subBucket]) {
-        categoryTotals[a.subBucket] = (categoryTotals[a.subBucket] || 0) + (Number(a.amount) || 0);
-      }
-    });
-    const categoryTiles = REPAIR_CATEGORY_ORDER.filter((key) => categoryTotals[key] > 0)
-      .map((key) => renderApartmentKpiTile(REPAIR_CATEGORY_LABELS[key], categoryTotals[key], "finance-tile--repair"))
-      .join("");
-    const categoriesSum = Object.values(categoryTotals).reduce((acc, v) => acc + v, 0);
-    const repair = Math.max(0, repairAll - categoriesSum);
+    const grouped = groupRepairAllocations(led.detailRepairAllocations);
+    const uncategorizedItems = grouped[""];
     const monthly = summary?.repairMonthly || [];
     const stats = summary?.repairStats || {};
     const year = led.detailYear;
 
     els.apartmentRepairPanel.innerHTML = `
+      ${REPAIR_CATEGORY_ORDER.map((key) =>
+        renderRepairCategoryBlock(REPAIR_CATEGORY_LABELS[key], grouped[key])
+      ).join("")}
+      ${
+        uncategorizedItems.length
+          ? renderRepairCategoryBlock("Без категории", uncategorizedItems)
+          : ""
+      }
       <div class="ledger-simple-total ledger-kpi-stack">
-        ${renderApartmentKpiTile("Ремонт", repair, "finance-tile--repair")}
         ${renderApartmentKpiTile("Разное", misc, "finance-tile--cushion")}
-        ${categoryTiles}
         ${renderApartmentKpiTile("Всего", repairAll + misc, "finance-tile--violet")}
       </div>
       <p class="ledger-overview-year">${year}</p>

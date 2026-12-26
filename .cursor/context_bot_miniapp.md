@@ -40,8 +40,8 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261209-wife-cal-month` · `app.js?v=20261209-wife-cal-month` · `wife-calendar.js?v=20261209-wife-cal-month` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261221-month-nav-jan` ·
-`ledger.js?v=20261208-month-year` · `diary.js?v=20261208-month-year`
+`styles.css?v=20261226-repair-cats` · `app.js?v=20261209-wife-cal-month` · `wife-calendar.js?v=20261209-wife-cal-month` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261221-month-nav-jan` ·
+`ledger.js?v=20261226-repair-cats` · `diary.js?v=20261208-month-year`
 
 ## Календарь жены · неделя + месяц · дек 2026
 
@@ -85,6 +85,10 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 - **`PrepareDayResult` в `api/postgres_store.py`:** поля `date_iso` / `month` / `row_1based` (как в старом `data_store`). После cleanup PR #4 подставили Sheets-форму (`month_title`/`day`/`row`) — `prepareDay` создавал день в БД и падал на return (`TypeError` → `table_not_configured`), поэтому **первый save нового дня** не писал routine/sport; после перезахода `row1Based` уже был с `/day` и повторный save работал.
 - В `ensureDayRow` (`app.js`): если `prepareDay` ошибся, fallback на `GET /day` за `row1Based`. Cache: `?v=20261205-prepare-day-fix`.
+
+## Ledger · Сапроново · ремонт · декабрь 2026
+
+- Вкладка **Ремонт**: карточки **Сантехника / Мебель / Бытовая техника** со списком уже существующих `ledger_allocations`, отфильтрованных по `sub_bucket` (`plumbing` / `furniture` / `appliances`). Новые строки не создаются. Пустая категория остаётся на экране. Неразмеченный ремонт — блок **Без категории**, только если такие строки есть. Cache: `ledger.js?v=20261226-repair-cats` · `styles.css?v=20261226-repair-cats`.
 
 ## Ledger · Сапроново · декабрь 2026
 
