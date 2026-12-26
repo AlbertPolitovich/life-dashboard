@@ -4,11 +4,15 @@
 
 **Прод:** https://dash.svodbot.ru/mini-app/ · локально: http://127.0.0.1:8765/mini-app/
 
-**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261203-scroll-perf` · `styles.css?v=20261203-scroll-perf` · `app.js?v=20261203-scroll-perf`
+**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261226-ins-bars-align` · `styles.css?v=20261226-ins-bars-align` · `app.js?v=20261209-wife-cal-title`
 
 **Деплой:** `./deploy/deploy-dual.sh selectel` · bump `?v=` в `index.html`
 
 ---
+
+## Сапроново · страховка по годам (дек 2026, не откатывать)
+
+- Столбики «Страховка по годам» стоят в одном ряду: у каждого года зарезервирована строка процента, чтобы −25% не поднимал правый бар. Процент по-прежнему показывается, если сумма отличается от прошлого года.
 
 ## Сапроново · ипотека и банковская сверка (декабрь 2026)
 
