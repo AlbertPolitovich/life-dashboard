@@ -5622,6 +5622,142 @@ body.finance-sheet-open {
   width: 100%;
 }
 
+.ledger-repair-unit {
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.ledger-repair-unit__repair {
+  padding: 12px 12px 10px;
+  background: rgba(232, 160, 48, 0.08);
+  border-bottom: 1px solid rgba(232, 160, 48, 0.22);
+}
+
+.ledger-repair-unit__repair span,
+.ledger-repair-unit__misc span,
+.ledger-repair-unit__total span {
+  display: block;
+  font-size: 10px;
+  color: var(--hint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ledger-repair-unit__repair strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-repair-unit__cats {
+  padding: 10px 12px 4px;
+}
+
+.ledger-repair-unit__cats-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--hint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ledger-repair-unit__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ledger-repair-unit__row:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ledger-repair-unit__name {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ledger-repair-unit__amt {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ledger-repair-unit__track {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.ledger-repair-unit__fill {
+  height: 100%;
+  background: #e8a030;
+  border-radius: 99px;
+}
+
+.ledger-repair-unit__row.is-empty .ledger-repair-unit__name,
+.ledger-repair-unit__row.is-empty .ledger-repair-unit__amt {
+  color: var(--hint);
+  font-weight: 600;
+}
+
+.ledger-repair-unit__row.is-rest .ledger-repair-unit__fill {
+  background: #c4b08a;
+}
+
+.ledger-repair-unit__misc,
+.ledger-repair-unit__total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.ledger-repair-unit__misc {
+  border-top: 1px solid var(--border);
+  background: #f7f8fa;
+}
+
+.ledger-repair-unit__misc span,
+.ledger-repair-unit__total span {
+  margin: 0;
+}
+
+.ledger-repair-unit__misc strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-repair-unit__total {
+  padding: 11px 12px;
+  background: rgba(142, 68, 173, 0.08);
+  border-top: 1px solid rgba(142, 68, 173, 0.22);
+}
+
+.ledger-repair-unit__total span {
+  color: #6d4a82;
+}
+
+.ledger-repair-unit__total strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+#ledgerApartmentRepairPanel .ledger-overview-year {
+  margin-top: 10px;
+}
+
 #ledgerAllocCarFields {
   display: flex;
   flex-direction: column;

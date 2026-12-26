@@ -4,11 +4,15 @@
 
 **Прод:** https://dash.svodbot.ru/mini-app/ · локально: http://127.0.0.1:8765/mini-app/
 
-**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261226-ins-bars-align` · `styles.css?v=20261226-ins-bars-align` · `app.js?v=20261209-wife-cal-title`
+**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261226-repair-card` · `styles.css?v=20261226-repair-card` · `app.js?v=20261209-wife-cal-title`
 
 **Деплой:** `./deploy/deploy-dual.sh selectel` · bump `?v=` в `index.html`
 
 ---
+
+## Сапроново · ремонт · одна карточка (дек 2026, не откатывать)
+
+- Вкладка **Ремонт**: полный «Ремонт», «По категориям» (Сантехника / Мебель / Бытовая техника / Прочее), «Разное», «Всего». Строки allocation не дублируются. «Прочее» = пустой `sub_bucket`. Cache: `?v=20261226-repair-card`.
 
 ## Сапроново · страховка по годам (дек 2026, не откатывать)
 

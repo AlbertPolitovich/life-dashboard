@@ -896,6 +896,53 @@
       </div>`;
   }
 
+  function repairCategoryTotals(allocations) {
+    const totals = { plumbing: 0, furniture: 0, appliances: 0, other: 0 };
+    (allocations || []).forEach((a) => {
+      if (a.bucket && a.bucket !== "repair") return;
+      const amount = Number(a.amount) || 0;
+      if (REPAIR_CATEGORY_LABELS[a.subBucket]) totals[a.subBucket] += amount;
+      else totals.other += amount;
+    });
+    return totals;
+  }
+
+  function renderRepairCategoryRow(label, amount, repairAll, extraClass) {
+    const pct = repairAll > 0 ? Math.max(0, (Number(amount) || 0) / repairAll) * 100 : 0;
+    const empty = !(Number(amount) > 0);
+    return `
+      <div class="ledger-repair-unit__row${empty ? " is-empty" : ""}${extraClass ? ` ${extraClass}` : ""}">
+        <span class="ledger-repair-unit__name">${esc(label)}</span>
+        <span class="ledger-repair-unit__amt">${esc(formatRub(amount))}</span>
+        <div class="ledger-repair-unit__track"><div class="ledger-repair-unit__fill" style="width:${pct.toFixed(1)}%"></div></div>
+      </div>`;
+  }
+
+  function renderRepairUnitCard(repairAll, misc, totals) {
+    return `
+      <div class="ledger-repair-unit">
+        <div class="ledger-repair-unit__repair">
+          <span>Ремонт</span>
+          <strong>${esc(formatRub(repairAll))}</strong>
+        </div>
+        <div class="ledger-repair-unit__cats">
+          <p class="ledger-repair-unit__cats-label">По категориям</p>
+          ${REPAIR_CATEGORY_ORDER.map((key) =>
+            renderRepairCategoryRow(REPAIR_CATEGORY_LABELS[key], totals[key] || 0, repairAll)
+          ).join("")}
+          ${renderRepairCategoryRow("Прочее", totals.other || 0, repairAll, "is-rest")}
+        </div>
+        <div class="ledger-repair-unit__misc">
+          <span>Разное</span>
+          <strong>${esc(formatRub(misc))}</strong>
+        </div>
+        <div class="ledger-repair-unit__total">
+          <span>Всего</span>
+          <strong>${esc(formatRub(repairAll + misc))}</strong>
+        </div>
+      </div>`;
+  }
+
   function renderMonthlyBarBlock(label, monthly, stats, chartId, emptyText) {
     const hasData = (monthly || []).some((m) => Number(m.total) > 0);
     const statsBlock =
@@ -1042,28 +1089,13 @@
     const allTime = summary?.allTimeTotals || {};
     const repairAll = Number(allTime.repair) || 0;
     const misc = Number(allTime.misc) || 0;
-    const categoryTotals = {};
-    (led.detailRepairAllocations || []).forEach((a) => {
-      if (REPAIR_CATEGORY_LABELS[a.subBucket]) {
-        categoryTotals[a.subBucket] = (categoryTotals[a.subBucket] || 0) + (Number(a.amount) || 0);
-      }
-    });
-    const categoryTiles = REPAIR_CATEGORY_ORDER.filter((key) => categoryTotals[key] > 0)
-      .map((key) => renderApartmentKpiTile(REPAIR_CATEGORY_LABELS[key], categoryTotals[key], "finance-tile--repair"))
-      .join("");
-    const categoriesSum = Object.values(categoryTotals).reduce((acc, v) => acc + v, 0);
-    const repair = Math.max(0, repairAll - categoriesSum);
+    const totals = repairCategoryTotals(led.detailRepairAllocations);
     const monthly = summary?.repairMonthly || [];
     const stats = summary?.repairStats || {};
     const year = led.detailYear;
 
     els.apartmentRepairPanel.innerHTML = `
-      <div class="ledger-simple-total ledger-kpi-stack">
-        ${renderApartmentKpiTile("Ремонт", repair, "finance-tile--repair")}
-        ${renderApartmentKpiTile("Разное", misc, "finance-tile--cushion")}
-        ${categoryTiles}
-        ${renderApartmentKpiTile("Всего", repairAll + misc, "finance-tile--violet")}
-      </div>
+      ${renderRepairUnitCard(repairAll, misc, totals)}
       <p class="ledger-overview-year">${year}</p>
       ${renderRepairMonthlyBlock(monthly, stats, "ledgerRepairBars")}`;
 
@@ -2162,7 +2194,7 @@
     if (!show || !els.allocRepairCategory) return;
     if (els.allocRepairCategory.options.length) return;
     els.allocRepairCategory.innerHTML = [
-      '<option value="" selected>Без категории</option>',
+      '<option value="" selected>Прочее</option>',
       ...REPAIR_CATEGORY_ORDER.map(
         (value) => `<option value="${value}">${esc(REPAIR_CATEGORY_LABELS[value])}</option>`
       ),

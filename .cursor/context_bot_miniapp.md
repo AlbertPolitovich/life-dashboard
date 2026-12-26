@@ -40,8 +40,8 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261226-ins-bars-align` · `app.js?v=20261209-wife-cal-title` · `wife-calendar.js?v=20261209-wife-cal-title` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261221-month-nav-jan` ·
-`ledger.js?v=20261226-ins-bars-align` · `diary.js?v=20261208-month-year`
+`styles.css?v=20261226-repair-card` · `app.js?v=20261209-wife-cal-title` · `wife-calendar.js?v=20261209-wife-cal-title` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261221-month-nav-jan` ·
+`ledger.js?v=20261226-repair-card` · `diary.js?v=20261208-month-year`
 
 ## Календарь жены · неделя + месяц · дек 2026
 
@@ -90,6 +90,7 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 - **Ипотека — типы платежей (`sub_bucket` / `mortgageKind`, не откатывать):** `api/ledger_write.py` сохраняет `mortgageKind` (`insurance`, `payment`, `down_payment`, `booking`, `domclick`) в `ledger_allocations.sub_bucket` и подставляет дефолтный `label` при пустом комментарии. `api/ledger_read.py` (`_mortgage_allocations`, `build_mortgage_progress`, `build_mortgage_schedule`) классифицирует страховку и другие типы сначала по `sub_bucket`, а затем по `label` (legacy), поэтому страховка без слова «страх» в комментарии попадает в «Страховка по годам».
 - «Страховка по годам»: столбики в одном ряду (общая база), даже если у года есть строка процента вроде −25%. Cache: `styles.css` / `ledger.js` `?v=20261226-ins-bars-align`.
+- Вкладка **Ремонт**: одна карточка — полный «Ремонт», блок «По категориям» (Сантехника / Мебель / Бытовая техника / Прочее), затем «Разное» и «Всего». Суммы категорий не дублируются и не вычитаются из «Ремонт». Пустой `sub_bucket` = «Прочее». Cache: `ledger.js` / `styles.css` `?v=20261226-repair-card`.
 - В «Обзоре» и «Ипотеке» остаток с процентами показан до копейки. Полоска показывает долю погашенного тела, поэтому начисление процентов её не меняет.
 - Снимок банка не сбрасывается после новых платежей. **Списание по факту перевода** (дата+сумма платежа после снимка), не ждать 15-е графика; платежи до/в день снимка по-прежнему по дню графика. Сверх платежа не считается досрочкой без подтверждения. Подробности — `context_bot_ledger.md`.
 - Не заменять расчёт старой моделью из графика и не перезапускать ипотечный сид: он перезапишет банковский снимок. Вкладка без графика и списка фактических платежей.
