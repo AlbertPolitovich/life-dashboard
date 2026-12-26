@@ -5581,11 +5581,23 @@ body.finance-sheet-open {
   margin-top: 8px;
 }
 
+.ledger-ins-bars .finance-vbar__month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .ledger-ins-delta {
   display: block;
+  min-height: 11px;
+  line-height: 11px;
   font-size: 9px;
   font-weight: 700;
   margin-top: 2px;
+}
+
+.ledger-ins-delta:empty {
+  visibility: hidden;
 }
 
 .ledger-ins-delta--up {
