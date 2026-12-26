@@ -981,7 +981,7 @@
         const total = Number(row.total) || 0;
         const prev = idx > 0 ? Number(rows[idx - 1].total) || 0 : null;
         const h = Math.max(8, Math.round((total / max) * 56));
-        let delta = "";
+        let delta = `<span class="ledger-ins-delta" aria-hidden="true"></span>`;
         if (prev && prev > 0 && total !== prev) {
           const pct = Math.round(((total - prev) / prev) * 100);
           const cls = pct > 0 ? "ledger-ins-delta--up" : "ledger-ins-delta--down";
