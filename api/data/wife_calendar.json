@@ -1,16 +1,16 @@
 {
   "ok": true,
   "timezone": "Europe/Moscow",
-  "importedAt": "2026-12-16T16:17:56+03:00",
+  "importedAt": "2026-12-28T15:52:27+03:00",
   "source": {
     "app": "MyCalendar",
     "appVersion": "2.1.0",
     "formatVersion": 1,
     "platform": "iOS",
-    "exportedAt": 1797401009386,
-    "file": "backup_mycalendar_2026_12_16_09_03_29.json"
+    "exportedAt": 1798434912932,
+    "file": "backup_mycalendar_2026_12_28_08_15_12.json"
   },
-  "eventCount": 625,
+  "eventCount": 638,
   "events": [
     {
       "id": 7,
@@ -7189,30 +7189,6 @@
       "color": "#ffe8f5"
     },
     {
-      "id": 635,
-      "title": "аня Псхатова пдр",
-      "allDay": true,
-      "date": "2026-12-20",
-      "endDate": "2026-12-20",
-      "start": null,
-      "end": null,
-      "startHm": null,
-      "endHm": null,
-      "color": "#a3d9f1"
-    },
-    {
-      "id": 686,
-      "title": "нилюфер",
-      "allDay": true,
-      "date": "2026-12-20",
-      "endDate": "2026-12-20",
-      "start": null,
-      "end": null,
-      "startHm": null,
-      "endHm": null,
-      "color": "#ffe8f5"
-    },
-    {
       "id": 698,
       "title": "дина",
       "allDay": true,
@@ -7249,11 +7225,35 @@
       "color": "#ffe8f5"
     },
     {
+      "id": 717,
+      "title": "аня вардан диана",
+      "allDay": false,
+      "date": "2026-12-23",
+      "endDate": "2026-12-23",
+      "start": "2026-12-23T10:00:00+03:00",
+      "end": "2026-12-23T11:00:00+03:00",
+      "startHm": "10:00",
+      "endHm": "11:00",
+      "color": "#ffe8f5"
+    },
+    {
       "id": 661,
       "title": "екатерина",
       "allDay": true,
       "date": "2026-12-25",
       "endDate": "2026-12-25",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 719,
+      "title": "данил бергандт",
+      "allDay": true,
+      "date": "2026-12-26",
+      "endDate": "2026-12-26",
       "start": null,
       "end": null,
       "startHm": null,
@@ -7282,6 +7282,18 @@
       "end": null,
       "startHm": null,
       "endHm": null,
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 722,
+      "title": "арина кира",
+      "allDay": false,
+      "date": "2026-12-28",
+      "endDate": "2026-12-28",
+      "start": "2026-12-28T13:00:00+03:00",
+      "end": "2026-12-28T16:00:00+03:00",
+      "startHm": "13:00",
+      "endHm": "16:00",
       "color": "#ffe8f5"
     },
     {
@@ -7321,6 +7333,30 @@
       "color": "#ffe8f5"
     },
     {
+      "id": 718,
+      "title": "настя юра леша",
+      "allDay": true,
+      "date": "2027-01-02",
+      "endDate": "2027-01-02",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 686,
+      "title": "нилюфер",
+      "allDay": true,
+      "date": "2027-01-03",
+      "endDate": "2027-01-03",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffe8f5"
+    },
+    {
       "id": 710,
       "title": "узловая",
       "allDay": true,
@@ -7331,6 +7367,18 @@
       "startHm": null,
       "endHm": null,
       "color": "#a3d9f1"
+    },
+    {
+      "id": 721,
+      "title": "елизавета кравцова",
+      "allDay": false,
+      "date": "2027-01-03",
+      "endDate": "2027-01-03",
+      "start": "2027-01-03T10:00:00+03:00",
+      "end": "2027-01-03T11:00:00+03:00",
+      "startHm": "10:00",
+      "endHm": "11:00",
+      "color": "#ffe8f5"
     },
     {
       "id": 691,
@@ -7405,15 +7453,27 @@
       "color": "#ffe8f5"
     },
     {
-      "id": 712,
-      "title": "аня Борис Федор",
+      "id": 724,
+      "title": "дарина кирилл александра",
       "allDay": false,
-      "date": "2027-01-16",
-      "endDate": "2027-01-16",
-      "start": "2027-01-16T12:00:00+03:00",
-      "end": "2027-01-16T13:00:00+03:00",
+      "date": "2027-01-15",
+      "endDate": "2027-01-15",
+      "start": "2027-01-15T12:00:00+03:00",
+      "end": "2027-01-15T13:00:00+03:00",
       "startHm": "12:00",
       "endHm": "13:00",
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 720,
+      "title": "алина денис мирон",
+      "allDay": true,
+      "date": "2027-01-16",
+      "endDate": "2027-01-16",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
       "color": "#ffe8f5"
     },
     {
@@ -7429,6 +7489,42 @@
       "color": "#ffe8f5"
     },
     {
+      "id": 728,
+      "title": "мария данилова",
+      "allDay": true,
+      "date": "2027-01-19",
+      "endDate": "2027-01-19",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 715,
+      "title": "аня псхатова",
+      "allDay": false,
+      "date": "2027-01-23",
+      "endDate": "2027-01-23",
+      "start": "2027-01-23T12:00:00+03:00",
+      "end": "2027-01-23T13:00:00+03:00",
+      "startHm": "12:00",
+      "endHm": "13:00",
+      "color": "#ffe8f5"
+    },
+    {
+      "id": 712,
+      "title": "аня Борис Федор",
+      "allDay": false,
+      "date": "2027-01-24",
+      "endDate": "2027-01-24",
+      "start": "2027-01-24T12:00:00+03:00",
+      "end": "2027-01-24T13:00:00+03:00",
+      "startHm": "12:00",
+      "endHm": "13:00",
+      "color": "#ffe8f5"
+    },
+    {
       "id": 709,
       "title": "даша и Леша (дарья пвгеньевна)",
       "allDay": false,
@@ -7439,6 +7535,18 @@
       "startHm": "10:00",
       "endHm": "11:00",
       "color": "#ffe8f5"
+    },
+    {
+      "id": 716,
+      "title": "узловая",
+      "allDay": true,
+      "date": "2027-02-13",
+      "endDate": "2027-02-14",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#a3d9f1"
     },
     {
       "id": 625,
@@ -7463,6 +7571,18 @@
       "startHm": null,
       "endHm": null,
       "color": "#a3d9f1"
+    },
+    {
+      "id": 723,
+      "title": "мария и владислав",
+      "allDay": false,
+      "date": "2027-02-27",
+      "endDate": "2027-02-27",
+      "start": "2027-02-27T12:30:00+03:00",
+      "end": "2027-02-27T13:30:00+03:00",
+      "startHm": "12:30",
+      "endHm": "13:30",
+      "color": "#ffe8f5"
     },
     {
       "id": 701,
@@ -7501,6 +7621,30 @@
       "color": "#ffe8f5"
     },
     {
+      "id": 725,
+      "title": "отпуск",
+      "allDay": true,
+      "date": "2027-07-12",
+      "endDate": "2027-07-25",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffcc9c"
+    },
+    {
+      "id": 727,
+      "title": "анна белова (обсуждаем в иг)",
+      "allDay": true,
+      "date": "2027-07-23",
+      "endDate": "2027-07-23",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffe8f5"
+    },
+    {
       "id": 685,
       "title": "Настя и Вадим усадьба Александрово Кимовск",
       "allDay": true,
@@ -7511,6 +7655,18 @@
       "startHm": null,
       "endHm": null,
       "color": "#ff1884"
+    },
+    {
+      "id": 726,
+      "title": "отпуск",
+      "allDay": true,
+      "date": "2027-10-04",
+      "endDate": "2027-10-17",
+      "start": null,
+      "end": null,
+      "startHm": null,
+      "endHm": null,
+      "color": "#ffcc9c"
     }
   ]
 }
