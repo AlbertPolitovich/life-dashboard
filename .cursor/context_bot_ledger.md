@@ -4,7 +4,7 @@
 
 **Прод:** https://dash.svodbot.ru/mini-app/ · локально: http://127.0.0.1:8765/mini-app/
 
-**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261226-repair-card` · `styles.css?v=20261226-repair-card` · `app.js?v=20261209-wife-cal-title`
+**Cache-bust (из `mini-app/index.html`):** `ledger.js?v=20261228-repair-rename` · `styles.css?v=20261228-repair-rename` · `app.js?v=20261209-wife-cal-title`
 
 **Деплой:** `./deploy/deploy-dual.sh selectel` · bump `?v=` в `index.html`
 
@@ -12,7 +12,7 @@
 
 ## Сапроново · ремонт · одна карточка (дек 2026, не откатывать)
 
-- Вкладка **Ремонт**: полный «Ремонт», «По категориям» (Сантехника / Мебель / Бытовая техника / Прочее), «Разное», «Всего». Строки allocation не дублируются. «Прочее» = пустой `sub_bucket`. Cache: `?v=20261226-repair-card`. На проде с 2026-12-26.
+- Вкладка **Ремонт**: полный «Ремонт», «По категориям» (Сантехника / Мебель / Бытовая техника / Ремонт. Общее), полоска «Прочее» (`misc`, бывш. «Разное»), «Всего». «Ремонт. Общее» = пустой `sub_bucket` у `repair`. Inbox: пикер «Категория» на 5 пунктов; повторный POST по той же операции обновляет строку, а не вставляет дубль (`_plan_finance_linked_items` в `ledger_write.py`). Cache: `?v=20261228-repair-rename`.
 
 ## Сапроново · страховка по годам (дек 2026, не откатывать)
 

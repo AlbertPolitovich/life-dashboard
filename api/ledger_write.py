@@ -17,6 +17,7 @@ from ledger_common import (
     asset_to_api,
     get_asset,
     mortgage_config_to_api,
+    normalize_apartment_sub_bucket,
     normalize_mortgage_kind,
     parse_positive_amount,
     round_money,
@@ -87,6 +88,11 @@ def _parse_item(conn: psycopg.Connection, item: dict[str, Any]) -> tuple[dict[st
                 if not label:
                     label = MORTGAGE_ALLOC_KIND_LABELS[mortgage_kind]
 
+    if asset["kind"] == "apartment":
+        handled, apt_sub = normalize_apartment_sub_bucket(bucket, sub_bucket)
+        if handled:
+            sub_bucket = apt_sub
+
     return {
         "asset": asset,
         "asset_id": asset_id,
@@ -133,6 +139,56 @@ def _validate_finance_link(
     return None
 
 
+def _plan_finance_linked_items(
+    conn: psycopg.Connection,
+    items: list[dict[str, Any]],
+) -> tuple[list[int | None], str | None]:
+    """Для каждого item: None = INSERT, id = UPDATE существующей строки той же операции.
+
+    Если у операции не хватает нераспределённого остатка, повтор (двойной тап / смена
+    категории) переписывает уже существующую строку с той же суммой, а не добавляет дубль.
+    """
+    plan: list[int | None] = []
+    added: dict[int, float] = {}
+    tx_amounts: dict[int, float] = {}
+    claimed: set[int] = set()
+    for item in items:
+        ft_id = item.get("finance_transaction_id")
+        if not ft_id:
+            plan.append(None)
+            continue
+        if ft_id not in tx_amounts:
+            tx = conn.execute(
+                "SELECT amount FROM finance_transactions WHERE id = %s FOR UPDATE",
+                (ft_id,),
+            ).fetchone()
+            if not tx:
+                return [], "Транзакция финансов не найдена"
+            tx_amounts[ft_id] = round_money(tx["amount"])
+            added[ft_id] = allocated_sum_for_tx(conn, ft_id)
+
+        amount = item["amount"]
+        if round_money(added[ft_id] + amount) <= tx_amounts[ft_id] + 0.001:
+            added[ft_id] += amount
+            plan.append(None)
+            continue
+
+        rows = conn.execute(
+            """
+            SELECT id FROM ledger_allocations
+            WHERE finance_transaction_id = %s AND asset_id = %s AND amount = %s
+            ORDER BY id DESC
+            """,
+            (ft_id, item["asset_id"], Decimal(str(round_money(amount)))),
+        ).fetchall()
+        match = next((r["id"] for r in rows if r["id"] not in claimed), None)
+        if match is None:
+            return [], "Сумма распределений превышает сумму транзакции"
+        claimed.add(match)
+        plan.append(match)
+    return plan, None
+
+
 def create_allocations(conn: psycopg.Connection, body: dict[str, Any]) -> dict[str, Any]:
     raw_items = body.get("items")
     if isinstance(raw_items, list) and raw_items:
@@ -148,19 +204,32 @@ def create_allocations(conn: psycopg.Connection, body: dict[str, Any]) -> dict[s
             return {"ok": False, "error": err}
         items = [parsed]
 
-    tx_additions: dict[int, float] = {}
-    for item in items:
-        ft_id = item.get("finance_transaction_id")
-        if ft_id:
-            tx_additions[ft_id] = tx_additions.get(ft_id, 0.0) + item["amount"]
-
-    for ft_id, add_amount in tx_additions.items():
-        err = _validate_finance_link(conn, ft_id, add_amount)
-        if err:
-            return {"ok": False, "error": err}
+    plan, err = _plan_finance_linked_items(conn, items)
+    if err:
+        return {"ok": False, "error": err}
 
     created = []
-    for item in items:
+    for item, existing_id in zip(items, plan):
+        if existing_id is not None:
+            row = conn.execute(
+                """
+                UPDATE ledger_allocations
+                SET tx_date = %s, bucket = %s, sub_bucket = %s, label = %s, purpose = %s
+                WHERE id = %s
+                RETURNING *
+                """,
+                (
+                    item["tx_date"],
+                    item["bucket"],
+                    item.get("sub_bucket"),
+                    item.get("label"),
+                    item.get("purpose"),
+                    existing_id,
+                ),
+            ).fetchone()
+            created.append(allocation_to_api(row, item["asset"]))
+            continue
+
         source = item.get("source") or "manual"
         if item.get("finance_transaction_id"):
             source = "finance_link"
@@ -249,6 +318,11 @@ def update_allocation(
                 sub_bucket = mortgage_kind
                 if not (str(label).strip() if label else ""):
                     label = MORTGAGE_ALLOC_KIND_LABELS[mortgage_kind]
+
+    if asset["kind"] == "apartment":
+        handled, apt_sub = normalize_apartment_sub_bucket(bucket, sub_bucket)
+        if handled:
+            sub_bucket = apt_sub
 
     row = conn.execute(
         """

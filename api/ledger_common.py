@@ -21,6 +21,8 @@ FINANCE_INBOX_SLUGS: dict[str, tuple[str, str | None]] = {
 }
 
 APARTMENT_BUCKETS = frozenset({"mortgage", "repair", "misc", "kvartplata"})
+# Empty repair sub_bucket = «Ремонт. Общее»; apartment misc (UI «Прочее») has no sub_bucket.
+APARTMENT_REPAIR_SUB_BUCKETS = frozenset({"plumbing", "furniture", "appliances"})
 CAR_BUCKETS = frozenset({"service", "consumables", "loan"})
 LOAN_CONFIG_KINDS = frozenset({"apartment", "car"})
 
@@ -345,6 +347,16 @@ def validate_bucket(asset_kind: str, bucket: str) -> bool:
     if asset_kind == "car":
         return bucket in CAR_BUCKETS
     return False
+
+
+def normalize_apartment_sub_bucket(bucket: str, sub_bucket: Any) -> tuple[bool, str | None]:
+    """(handled, sub_bucket) для repair/misc квартиры; handled=False — bucket не наш."""
+    if bucket == "misc":
+        return True, None
+    if bucket == "repair":
+        slug = str(sub_bucket or "").strip().lower()
+        return True, (slug if slug in APARTMENT_REPAIR_SUB_BUCKETS else None)
+    return False, None
 
 
 def validate_loan_config_asset(asset: dict[str, Any] | None) -> bool:
