@@ -693,6 +693,75 @@ def build_mortgage_schedule(
     }
 
 
+_KVART_MONTH_RE = re.compile(
+    r"за\s+(январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)",
+    flags=re.I,
+)
+_KVART_MONTH_STEMS = (
+    "январ", "феврал", "март", "апрел", "ма", "июн",
+    "июл", "август", "сентябр", "октябр", "ноябр", "декабр",
+)
+
+
+def _month_index(d: date) -> int:
+    return d.year * 12 + d.month - 1
+
+
+def _explicit_kvart_month(text: str, paid_idx: int) -> int | None:
+    m = _KVART_MONTH_RE.search(text or "")
+    if not m:
+        return None
+    stem = m.group(1).lower()
+    month0 = next(i for i, s in enumerate(_KVART_MONTH_STEMS) if stem.startswith(s))
+    target = (paid_idx // 12) * 12 + month0
+    if target > paid_idx + 1:
+        target -= 12
+    return target
+
+
+def attribute_kvartplata_months(payments: list[dict[str, Any]]) -> list[tuple[str, float]]:
+    """Кварплата в Ledger: платёж месяца M показывается за M−1 (БД не меняется).
+
+    «за <месяц>» в комментарии — явный месяц. Если M−1 уже закрыт более ранним
+    платежом (заплатили наперёд), платёж уходит в следующий свободный месяц.
+    """
+    out: list[tuple[str, float]] = []
+    last_idx: int | None = None
+    for p in sorted(payments, key=lambda r: (r["tx_date"], r.get("id") or 0)):
+        paid_idx = _month_index(p["tx_date"])
+        text = " ".join(str(p.get(k) or "") for k in ("label", "note"))
+        idx = _explicit_kvart_month(text, paid_idx)
+        if idx is None:
+            idx = paid_idx - 1
+            if last_idx is not None and idx <= last_idx:
+                idx = min(last_idx + 1, paid_idx)
+        last_idx = idx if last_idx is None else max(last_idx, idx)
+        out.append((f"{idx // 12:04d}-{idx % 12 + 1:02d}", num(p["amount"])))
+    return out
+
+
+def kvartplata_monthly_by_service_month(
+    conn: psycopg.Connection,
+    asset_id: int,
+    year: int,
+) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT la.id, la.tx_date, la.amount, la.label, ft.income_note AS note
+        FROM ledger_allocations la
+        LEFT JOIN finance_transactions ft ON ft.id = la.finance_transaction_id
+        WHERE la.asset_id = %s AND la.bucket = 'kvartplata'
+        """,
+        (asset_id,),
+    ).fetchall()
+    totals: dict[str, float] = {}
+    prefix = f"{year:04d}-"
+    for ym, amount in attribute_kvartplata_months(rows):
+        if ym.startswith(prefix):
+            totals[ym] = totals.get(ym, 0.0) + amount
+    return [{"yearMonth": ym, "total": round_money(totals[ym])} for ym in sorted(totals)]
+
+
 def build_apartment_summary(
     conn: psycopg.Connection,
     asset_id: int,
@@ -735,7 +804,7 @@ def build_apartment_summary(
 
     all_time = bucket_all_time_totals(conn, asset_id)
     mortgage_progress = build_mortgage_progress(conn, asset_id)
-    kvart_monthly = monthly_totals(conn, asset_id, "kvartplata", year)
+    kvart_monthly = kvartplata_monthly_by_service_month(conn, asset_id, year)
     kvart_amounts = [num(item["total"]) for item in kvart_monthly if num(item["total"]) > 0]
 
     repair_monthly: list[dict[str, Any]] = []

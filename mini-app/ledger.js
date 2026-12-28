@@ -5,7 +5,7 @@
   const APARTMENT_BUCKET_LABELS = {
     mortgage: "Ипотека",
     repair: "Ремонт",
-    misc: "Разное",
+    misc: "Прочее",
     kvartplata: "Квартплата",
   };
 
@@ -56,6 +56,9 @@
     furniture: "Мебель",
     appliances: "Бытовая техника",
   };
+  const REPAIR_GENERAL_LABEL = "Ремонт. Общее";
+  const APARTMENT_MISC_LABEL = "Прочее";
+  const ALLOC_CATEGORY_MISC = "misc";
 
   const MORTGAGE_ALLOC_KINDS = [
     { value: "payment", label: "Платёж по ипотеке", ledgerLabel: "платеж по ипотеке" },
@@ -908,7 +911,7 @@
   }
 
   function renderRepairCategoryRow(label, amount, repairAll, extraClass) {
-    const pct = repairAll > 0 ? Math.max(0, (Number(amount) || 0) / repairAll) * 100 : 0;
+    const pct = repairAll > 0 ? Math.min(1, Math.max(0, (Number(amount) || 0) / repairAll)) * 100 : 0;
     const empty = !(Number(amount) > 0);
     return `
       <div class="ledger-repair-unit__row${empty ? " is-empty" : ""}${extraClass ? ` ${extraClass}` : ""}">
@@ -930,11 +933,10 @@
           ${REPAIR_CATEGORY_ORDER.map((key) =>
             renderRepairCategoryRow(REPAIR_CATEGORY_LABELS[key], totals[key] || 0, repairAll)
           ).join("")}
-          ${renderRepairCategoryRow("Прочее", totals.other || 0, repairAll, "is-rest")}
+          ${renderRepairCategoryRow(REPAIR_GENERAL_LABEL, totals.other || 0, repairAll, "is-rest")}
         </div>
         <div class="ledger-repair-unit__misc">
-          <span>Разное</span>
-          <strong>${esc(formatRub(misc))}</strong>
+          ${renderRepairCategoryRow(APARTMENT_MISC_LABEL, misc, repairAll, "is-misc")}
         </div>
         <div class="ledger-repair-unit__total">
           <span>Всего</span>
@@ -2189,16 +2191,28 @@
 
   function syncAllocRepairFields() {
     const asset = allocAssetSelected();
-    const show = asset?.kind === "apartment" && (els.allocBucket?.value || "") === "repair";
+    const bucket = els.allocBucket?.value || "";
+    const show = asset?.kind === "apartment" && (bucket === "repair" || bucket === "misc");
     setElHidden(els.allocRepairFields, !show);
     if (!show || !els.allocRepairCategory) return;
-    if (els.allocRepairCategory.options.length) return;
-    els.allocRepairCategory.innerHTML = [
-      '<option value="" selected>Прочее</option>',
-      ...REPAIR_CATEGORY_ORDER.map(
-        (value) => `<option value="${value}">${esc(REPAIR_CATEGORY_LABELS[value])}</option>`
-      ),
-    ].join("");
+    if (!els.allocRepairCategory.options.length) {
+      els.allocRepairCategory.innerHTML = [
+        `<option value="" selected>${esc(REPAIR_GENERAL_LABEL)}</option>`,
+        ...REPAIR_CATEGORY_ORDER.map(
+          (value) => `<option value="${value}">${esc(REPAIR_CATEGORY_LABELS[value])}</option>`
+        ),
+        `<option value="${ALLOC_CATEGORY_MISC}">${esc(APARTMENT_MISC_LABEL)}</option>`,
+      ].join("");
+    }
+    const isMiscPicked = els.allocRepairCategory.value === ALLOC_CATEGORY_MISC;
+    if (bucket === "misc" && !isMiscPicked) els.allocRepairCategory.value = ALLOC_CATEGORY_MISC;
+    if (bucket === "repair" && isMiscPicked) els.allocRepairCategory.value = "";
+  }
+
+  function onAllocRepairCategoryChange() {
+    if (!els.allocBucket || !els.allocRepairCategory) return;
+    const bucket = els.allocRepairCategory.value === ALLOC_CATEGORY_MISC ? "misc" : "repair";
+    if (els.allocBucket.value !== bucket) els.allocBucket.value = bucket;
   }
 
   function syncAllocExtraFields(hint) {
@@ -2335,9 +2349,14 @@
       }
     }
 
-    if (asset?.kind === "apartment" && bucket === "repair") {
-      const category = els.allocRepairCategory?.value;
-      if (category) body.subBucket = category;
+    if (asset?.kind === "apartment" && (bucket === "repair" || bucket === "misc")) {
+      const category = els.allocRepairCategory?.value || "";
+      if (category === ALLOC_CATEGORY_MISC) {
+        body.bucket = "misc";
+      } else {
+        body.bucket = "repair";
+        if (category) body.subBucket = category;
+      }
     }
 
     if (asset?.kind === "apartment" && bucket === "mortgage") {
@@ -2352,7 +2371,14 @@
       body.subBucket = mortgageKind;
     }
 
-    const result = await api.apiPostJson("/ledger/allocations", body);
+    if (led.allocSaving) return;
+    led.allocSaving = true;
+    let result;
+    try {
+      result = await api.apiPostJson("/ledger/allocations", body);
+    } finally {
+      led.allocSaving = false;
+    }
     if (!result?.ok) throw new Error(result?.error || "Не удалось сохранить");
 
     closeAllocSheet();
@@ -2495,6 +2521,7 @@
     els.allocMortgageKind?.addEventListener("change", () => {
       syncAllocExtraFields(null);
     });
+    els.allocRepairCategory?.addEventListener("change", onAllocRepairCategoryChange);
     els.allocSave?.addEventListener("click", () => {
       saveAllocation().catch((err) => alert(String(err.message || err)));
     });
