@@ -40,7 +40,7 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261230-wife-cal-upload` · `app.js?v=20261230-wife-cal-upload` · `wife-calendar.js?v=20261230-wife-cal-upload` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261221-month-nav-jan` ·
+`styles.css?v=20261230-finance-sheet` · `app.js?v=20261230-wife-cal-upload` · `wife-calendar.js?v=20261230-wife-cal-upload` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261230-finance-sheet` ·
 `ledger.js?v=20261228-repair-rename` · `diary.js?v=20261208-month-year`
 
 ## Календарь жены · неделя + месяц · дек 2026
@@ -52,7 +52,15 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 ## Шит Расход/Доход sticky · дек 2026 (не откатывать)
 
-- `#financeTxnSheet`: сумма и дата закреплены сверху, кнопки «Сохр. + ещё» / «Готово» — снизу (над клавиатурой через `--finance-kb-inset` + `visualViewport`), скролл только средней зоны категорий. Поле «Заметка» убрано из UI и payload. Cache: `?v=20261209-txn-sheet-sticky`.
+- `#financeTxnSheet`: сумма и дата закреплены сверху, кнопки «Сохр. + ещё» / «Сохранить» — снизу (над клавиатурой через `--finance-kb-inset` + `visualViewport`), скролл только средней зоны категорий. Поле «Заметка» убрано из UI и payload. Cache: `?v=20261209-txn-sheet-sticky`.
+
+## Шит ввода · вариант 2 · 2026-12-30
+
+- Одна шторка расхода/дохода: сумма в фокусе, системная decimal-клавиатура iPhone (без своей клавиатуры).
+- Дата: чипы «Сегодня» / «Вчера» / «Другая». «Другая» открывает компактный календарь месяца в шторке; повторный тап закрывает календарь и оставляет текущую дату. После выбора чип показывает дату вида «28 дек».
+- Категории: частые сверху, остальные в том же скролле, без кнопки «Ещё», подсказка «↓ ещё категории ниже».
+- Кнопки «Сохр. + ещё» / «Сохранить», поведение сохранения прежнее, повторный тап не плодит дубль.
+- Cache: `finance.js` / `styles.css` `?v=20261230-finance-sheet`.
 
 ## Смена месяца/года · дек 2026 (не откатывать)
 
