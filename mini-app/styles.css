@@ -7891,3 +7891,77 @@ body {
 .wife-cal-month-agenda-block .wife-cal__agenda {
   padding: 0;
 }
+
+.wife-cal-upload {
+  margin: 10px var(--pad-x) 0;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.wife-cal-upload__meta {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.wife-cal-upload__status {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.wife-cal-upload__status.is-error {
+  color: var(--red);
+}
+
+.wife-cal-upload__status[hidden] {
+  display: none;
+}
+
+.wife-cal-upload__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wife-cal-upload__actions .cta-btn[hidden] {
+  display: none;
+}
+
+.wife-cal-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px var(--pad-x) calc(16px + env(safe-area-inset-bottom, 0px));
+  background: rgba(17, 19, 23, 0.45);
+}
+
+.wife-cal-confirm[hidden] {
+  display: none;
+}
+
+.wife-cal-confirm__card {
+  width: min(100%, 420px);
+  padding: 16px;
+  background: var(--card);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(17, 19, 23, 0.18);
+}
+
+.wife-cal-confirm__text {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.wife-cal-confirm__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

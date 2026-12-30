@@ -40,15 +40,15 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261228-repair-rename` · `app.js?v=20261209-wife-cal-title` · `wife-calendar.js?v=20261209-wife-cal-title` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261221-month-nav-jan` ·
+`styles.css?v=20261230-wife-cal-upload` · `app.js?v=20261230-wife-cal-upload` · `wife-calendar.js?v=20261230-wife-cal-upload` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261221-month-nav-jan` ·
 `ledger.js?v=20261228-repair-rename` · `diary.js?v=20261208-month-year`
 
 ## Календарь жены · неделя + месяц · дек 2026
 
 - Home `#wifeCalZoneBtn`: полоска Пн–Вс + agenda; тап по заголовку/›/статусу/списку → `#flowWifeCal` (месяц, ‹ ›, тап по названию месяца → выбор года).
-- Данные: `api/data/wife_calendar.json` → `GET /wife-calendar`. **Без миграций БД.**
-- Обновление: backup → `python3 scripts/import_wife_calendar.py …` → деплой. Project store `docs/wife-calendar-refresh.md`.
-- Read-only; не клон Komorebi / без two-way sync.
+- Данные: живой файл `/var/lib/life-dashboard/wife_calendar.json` (или `WIFE_CALENDAR_DIR`), иначе снимок `api/data/wife_calendar.json` → `GET /wife-calendar`. **Без миграций БД.** Деплой эту папку не затирает.
+- Обновление: на экране месяца «Загрузить backup» → подтверждение → `POST /wife-calendar/import`. Одна прошлая копия, кнопка «Вернуть прошлый» → `POST /wife-calendar/undo`. Скрипт `scripts/import_wife_calendar.py` пишет в тот же живой файл. Неверный/пустой/слишком большой JSON календарь не меняет.
+- События по-прежнему только чтение; не клон Komorebi / без two-way sync. Cache `?v=20261230-wife-cal-upload`.
 
 ## Шит Расход/Доход sticky · дек 2026 (не откатывать)
 
