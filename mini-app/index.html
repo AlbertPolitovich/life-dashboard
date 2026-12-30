@@ -28,7 +28,7 @@
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="styles.css?v=20261228-repair-rename" />
+  <link rel="stylesheet" href="styles.css?v=20261230-wife-cal-upload" />
 </head>
 <body>
   <div class="web-login" id="webLoginGate" hidden>
@@ -508,6 +508,24 @@
         <p class="wife-cal-month-agenda-block__title" id="wifeCalMonthAgendaTitle">—</p>
         <div class="wife-cal__agenda" id="wifeCalMonthAgenda" aria-label="События дня"></div>
       </div>
+      <div class="wife-cal-upload" id="wifeCalUpload">
+        <p class="wife-cal-upload__meta" id="wifeCalUploadMeta">—</p>
+        <p class="wife-cal-upload__status" id="wifeCalUploadStatus" hidden></p>
+        <div class="wife-cal-upload__actions">
+          <button type="button" class="cta-btn cta-btn--inline" id="wifeCalUploadBtn">Загрузить backup</button>
+          <button type="button" class="cta-btn cta-btn--inline cta-btn--secondary" id="wifeCalUndoBtn" hidden>Вернуть прошлый</button>
+        </div>
+        <input type="file" id="wifeCalUploadInput" accept="application/json,.json,application/octet-stream" hidden />
+      </div>
+      <div class="wife-cal-confirm" id="wifeCalConfirm" hidden>
+        <div class="wife-cal-confirm__card" role="dialog" aria-modal="true" aria-labelledby="wifeCalConfirmText">
+          <p class="wife-cal-confirm__text" id="wifeCalConfirmText">Заменить календарь?</p>
+          <div class="wife-cal-confirm__actions">
+            <button type="button" class="cta-btn cta-btn--inline cta-btn--secondary" id="wifeCalConfirmCancel">Отмена</button>
+            <button type="button" class="cta-btn cta-btn--inline" id="wifeCalConfirmOk">Заменить</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="flow-screen" id="flowDiaryEditor" hidden>
@@ -837,7 +855,7 @@
   <script src="finance.js?v=20261221-month-nav-jan"></script>
   <script src="diary.js?v=20261208-month-year"></script>
   <script src="ledger.js?v=20261228-repair-rename"></script>
-  <script src="wife-calendar.js?v=20261209-wife-cal-title"></script>
-  <script src="app.js?v=20261209-wife-cal-title"></script>
+  <script src="wife-calendar.js?v=20261230-wife-cal-upload"></script>
+  <script src="app.js?v=20261230-wife-cal-upload"></script>
 </body>
 </html>

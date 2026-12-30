@@ -7681,6 +7681,9 @@ async function bootstrap() {
   if (window.LifeWifeCalendar) {
     window.LifeWifeCalendar.init({
       apiGet,
+      apiFetch,
+      apiUrl,
+      apiReadJson,
       setElHidden,
       setScreen,
     });

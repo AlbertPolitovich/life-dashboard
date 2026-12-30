@@ -15,7 +15,7 @@ from urllib.parse import parse_qsl, unquote_plus
 
 import psycopg
 from dotenv import load_dotenv
-from fastapi import Body, FastAPI, Query, Request
+from fastapi import Body, FastAPI, File, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -94,6 +94,12 @@ from ledger_write import (
     upsert_asset,
 )
 from wife_calendar_read import build_wife_calendar_payload
+from wife_calendar_store import (
+    MAX_BACKUP_BYTES,
+    CalendarImportError,
+    replace_from_backup_bytes,
+    undo_wife_calendar,
+)
 
 load_dotenv()
 
@@ -1543,10 +1549,31 @@ async def post_diary_day(payload: dict[str, Any] = Body(default_factory=dict)):
 
 @app.get("/wife-calendar")
 def get_wife_calendar():
-    """Read-only snapshot from api/data/wife_calendar.json (no DB)."""
+    """Live file if present, else repo snapshot api/data/wife_calendar.json (no DB)."""
     payload = build_wife_calendar_payload()
     if payload.get("ok") is False:
         return JSONResponse(status_code=500, content=payload)
+    return JSONResponse(content=payload)
+
+
+@app.post("/wife-calendar/import")
+async def import_wife_calendar_endpoint(file: UploadFile = File(...)):
+    """Replace calendar from a My Calendar backup JSON. Auth: same LD gate."""
+    data = await file.read(MAX_BACKUP_BYTES + 1)
+    try:
+        payload = replace_from_backup_bytes(data, file.filename or "backup.json")
+    except CalendarImportError as exc:
+        return JSONResponse(status_code=400, content={"ok": False, "error": exc.message})
+    return JSONResponse(content=payload)
+
+
+@app.post("/wife-calendar/undo")
+def undo_wife_calendar_endpoint():
+    """Restore the single previous calendar snapshot."""
+    try:
+        payload = undo_wife_calendar()
+    except CalendarImportError as exc:
+        return JSONResponse(status_code=400, content={"ok": False, "error": exc.message})
     return JSONResponse(content=payload)
 
 
