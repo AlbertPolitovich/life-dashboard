@@ -107,6 +107,8 @@
     deleteTxnId: null,
     categoryDrill: null,
     homeReminders: [],
+    planReminders: [],
+    editingReminderId: null,
     reminderWheel: { day: 1, month: 1, year: new Date().getFullYear() },
     txnWheel: { day: 1, month: 1, year: new Date().getFullYear() },
     exportPeriod: "year",
@@ -961,6 +963,31 @@
     };
   }
 
+  function setReminderWheelToIso(iso) {
+    const raw = String(iso || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      setReminderWheelToToday();
+      return;
+    }
+    fin.reminderWheel = {
+      year: Number(raw.slice(0, 4)),
+      month: Number(raw.slice(5, 7)),
+      day: Number(raw.slice(8, 10)),
+    };
+    clampReminderWheelDay();
+  }
+
+  function reminderEditIso(rem) {
+    return rem?.storedDueDate || rem?.dueDate || "";
+  }
+
+  function reminderPencilSvg() {
+    return `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>`;
+  }
+
   function reminderWheelIso() {
     clampReminderWheelDay();
     const y = fin.reminderWheel.year;
@@ -1001,7 +1028,8 @@
     const col = els.remWheelYear;
     if (!col) return;
     const y = new Date(todayIso() + "T12:00:00").getFullYear();
-    const values = [y, y + 1].map((yr) => ({ value: yr, label: String(yr) }));
+    const years = new Set([y, y + 1, Number(fin.reminderWheel.year) || y]);
+    const values = [...years].sort((a, b) => a - b).map((yr) => ({ value: yr, label: String(yr) }));
     buildReminderWheelColumn(col, values, fin.reminderWheel.year, (v) => {
       if (fin.reminderWheel.year === v) return;
       fin.reminderWheel.year = v;
@@ -1017,29 +1045,39 @@
     els.remWheelMonth = els.tabPlan?.querySelector("#financeRemWheelMonth");
     els.remWheelYear = els.tabPlan?.querySelector("#financeRemWheelYear");
     if (!els.remWheelDay) return;
-    setReminderWheelToToday();
     lockReminderWheelScroll(300);
     renderReminderWheelMonth();
     renderReminderWheelYear();
     renderReminderWheelDay();
   }
 
-  function toggleReminderForm(show) {
+  function toggleReminderForm(show, rem) {
     const form = els.tabPlan?.querySelector("#financeReminderForm");
     const btn = els.tabPlan?.querySelector("#financeAddReminder");
     if (!form) return;
     setElHidden(form, !show);
     if (btn) btn.hidden = show;
-    if (show) {
+    if (!show) {
+      fin.editingReminderId = null;
+      return;
+    }
+    const label = form.querySelector("#financeRemLabel");
+    const amount = form.querySelector("#financeRemAmount");
+    const repeat = form.querySelector("#financeRemRepeat");
+    if (rem?.id) {
+      fin.editingReminderId = Number(rem.id);
+      setReminderWheelToIso(reminderEditIso(rem));
+      if (label) label.value = rem.label || "";
+      if (amount) amount.value = rem.amountHint != null ? formatPlanInputExact(rem.amountHint) : "";
+      if (repeat) repeat.checked = Boolean(rem.repeatMonthly);
+    } else {
+      fin.editingReminderId = null;
       setReminderWheelToToday();
-      initReminderWheel();
-      const label = form.querySelector("#financeRemLabel");
-      const amount = form.querySelector("#financeRemAmount");
-      const repeat = form.querySelector("#financeRemRepeat");
       if (label) label.value = "";
       if (amount) amount.value = "";
       if (repeat) repeat.checked = false;
     }
+    initReminderWheel();
   }
 
   async function submitReminderForm() {
@@ -1053,8 +1091,15 @@
       label,
       repeatMonthly: Boolean(form?.querySelector("#financeRemRepeat")?.checked),
     };
-    if (amount > 0) body.amountHint = amount;
-    await api.apiPostJson("/finance/reminders", body);
+    const editingId = fin.editingReminderId;
+    if (editingId) {
+      if (!api.apiPatchJson) throw new Error("PATCH недоступен");
+      body.amountHint = amount > 0 ? amount : null;
+      await api.apiPatchJson(`/finance/reminders/${editingId}`, body);
+    } else {
+      if (amount > 0) body.amountHint = amount;
+      await api.apiPostJson("/finance/reminders", body);
+    }
     toggleReminderForm(false);
     await renderPlan();
     if (fin.appScreen === "home") await loadHome({ fresh: true });
@@ -2549,7 +2594,10 @@
         (r) => `
         <li class="finance-reminder-item">
           <span>${esc(formatReminderLine(r))}</span>
-          <button type="button" class="finance-reminder-item__del" data-del-rem="${r.id}" aria-label="Удалить напоминание">×</button>
+          <span class="finance-reminder-item__actions">
+            <button type="button" class="finance-reminder-item__edit" data-edit-rem="${r.id}" aria-label="Изменить напоминание" title="Изменить напоминание">${reminderPencilSvg()}</button>
+            <button type="button" class="finance-reminder-item__del" data-del-rem="${r.id}" aria-label="Удалить напоминание">×</button>
+          </span>
         </li>`
       )
       .join("");
@@ -2570,6 +2618,12 @@
             if (fin.appScreen === "home") await loadHome({ fresh: true });
           })
           .catch((err) => alert(String(err.message || err)));
+      });
+    });
+    els.tabPlan?.querySelectorAll("[data-edit-rem]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rem = (fin.planReminders || []).find((r) => Number(r.id) === Number(btn.dataset.editRem));
+        if (rem) toggleReminderForm(true, rem);
       });
     });
     els.tabPlan?.querySelector("#financeAddReminder")?.addEventListener("click", () => {
@@ -2755,6 +2809,7 @@
       planByCat = loaded.planByCat;
       const rem = await api.apiGet("/finance/reminders");
       reminders = rem.reminders || [];
+      fin.planReminders = reminders;
     } catch {
       /* empty */
     }
