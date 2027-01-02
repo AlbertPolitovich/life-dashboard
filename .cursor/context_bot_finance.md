@@ -5,8 +5,13 @@
 **Прод:** https://dash.svodbot.ru/mini-app/  
 **Локально:** `docker compose up -d` → `cd api && ./run.sh`  
 **Деплой:** `./deploy/deploy-dual.sh selectel`  
-**Cache-bust:** `finance.js?v=20270102-reminder-repeat` · `styles.css?v=20270102-reminder-repeat`  
+**Cache-bust:** `finance.js?v=20270102-reminder-edit` · `styles.css?v=20270102-reminder-edit`  
 **Эталон UI:** прод / `mini-app/finance.js` — canvas-мокапа нет.
+
+## Напоминания · правка · янв 2027
+
+- Карандаш у строки на вкладке План открывает форму с текущими значениями; сохранение — `PATCH /finance/reminders/{id}`.
+- Крестик удаления не менялся. Схему БД не трогали. Cache `?v=20270102-reminder-edit`.
 
 ## Напоминания · повтор ежемесячно · янв 2027
 

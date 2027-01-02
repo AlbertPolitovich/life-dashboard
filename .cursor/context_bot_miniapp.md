@@ -40,7 +40,7 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20270102-reminder-repeat` · `app.js?v=20261230-wife-cal-upload` · `wife-calendar.js?v=20261230-wife-cal-upload` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20270102-reminder-repeat` ·
+`styles.css?v=20270102-reminder-edit` · `app.js?v=20261230-wife-cal-upload` · `wife-calendar.js?v=20261230-wife-cal-upload` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20270102-reminder-edit` ·
 `ledger.js?v=20261228-repair-rename` · `diary.js?v=20261208-month-year`
 
 ## Календарь жены · неделя + месяц · дек 2026
@@ -71,6 +71,12 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 - `today_msk()` вместо `date.today()` в finance/diary/ledger/nutrition.
 - Ledger YoY скрыт до апреля текущего года; export «Год» принимает `year`.
 - Дневник 1-го числа: статус смотрит ещё и вчера (прошлый месяц).
+
+## Напоминания · правка · янв 2027
+
+- На вкладке План у строки напоминания карандаш (тот же SVG, что у названия блюда) рядом с крестиком удаления.
+- Карандаш открывает ту же форму с текущими датой, названием, суммой и «Повторять ежемесячно». Сохранить — `PATCH /finance/reminders/{id}`. Отмена ничего не меняет. Крестик по-прежнему удаляет.
+- Схему БД не меняли. Cache: `finance.js` / `styles.css` `?v=20270102-reminder-edit`.
 
 ## Напоминания · повтор ежемесячно · янв 2027
 
