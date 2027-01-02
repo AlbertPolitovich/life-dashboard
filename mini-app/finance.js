@@ -207,9 +207,12 @@
   }
 
   function formatReminderDate(rem) {
-    if (rem.dueDate && rem.dueDate.length >= 10) {
-      const day = rem.dueDate.slice(8, 10).replace(/^0/, "");
-      const month = rem.dueDate.slice(5, 7);
+    const iso = (rem.dueDate && rem.dueDate.length >= 10)
+      ? rem.dueDate
+      : (rem.storedDueDate && rem.storedDueDate.length >= 10 ? rem.storedDueDate : "");
+    if (iso) {
+      const day = iso.slice(8, 10).replace(/^0/, "");
+      const month = iso.slice(5, 7);
       return `${day}.${month}`;
     }
     if (rem.dayOfMonth) return `${rem.dayOfMonth}.??`;
@@ -928,8 +931,10 @@
       initReminderWheel();
       const label = form.querySelector("#financeRemLabel");
       const amount = form.querySelector("#financeRemAmount");
+      const repeat = form.querySelector("#financeRemRepeat");
       if (label) label.value = "";
       if (amount) amount.value = "";
+      if (repeat) repeat.checked = false;
     }
   }
 
@@ -939,7 +944,11 @@
     const amountRaw = form?.querySelector("#financeRemAmount")?.value;
     if (!label) throw new Error("Укажите название");
     const amount = parsePlanAmount(amountRaw);
-    const body = { dueDate: reminderWheelIso(), label };
+    const body = {
+      dueDate: reminderWheelIso(),
+      label,
+      repeatMonthly: Boolean(form?.querySelector("#financeRemRepeat")?.checked),
+    };
     if (amount > 0) body.amountHint = amount;
     await api.apiPostJson("/finance/reminders", body);
     toggleReminderForm(false);
@@ -2418,6 +2427,10 @@
         <label class="finance-plan-form__row finance-reminder-form__field">
           <span class="finance-plan-form__label">Сумма</span>
           <input class="finance-plan-form__input finance-plan-form__input--amount" id="financeRemAmount" data-plan-amount data-plan-amount-exact inputmode="decimal" placeholder="0 ₽" />
+        </label>
+        <label class="finance-plan-form__row finance-reminder-form__field finance-reminder-form__repeat">
+          <span class="finance-plan-form__label">Повторять ежемесячно</span>
+          <input type="checkbox" id="financeRemRepeat" />
         </label>
         <div class="finance-reminder-form__actions">
           <button type="button" class="cta-btn cta-btn--inline cta-btn--secondary" id="financeRemCancel">Отмена</button>

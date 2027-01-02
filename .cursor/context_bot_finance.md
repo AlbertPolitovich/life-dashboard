@@ -5,8 +5,15 @@
 **Прод:** https://dash.svodbot.ru/mini-app/  
 **Локально:** `docker compose up -d` → `cd api && ./run.sh`  
 **Деплой:** `./deploy/deploy-dual.sh selectel`  
-**Cache-bust:** `finance.js?v=20261221-month-nav-jan` · `styles.css?v=20261209-txn-sheet-sticky`  
+**Cache-bust:** `finance.js?v=20270102-reminder-repeat` · `styles.css?v=20270102-reminder-repeat`  
 **Эталон UI:** прод / `mini-app/finance.js` — canvas-мокапа нет.
+
+## Напоминания · повтор ежемесячно · янв 2027
+
+- При создании: «Повторять ежемесячно» (по умолчанию выкл).
+- `repeat_monthly` DEFAULT true — старые записи остаются ежемесячными.
+- Разовое (`repeat_monthly=false`) после своей даты больше не всплывает.
+- Миграция `032` в репо; на прод не катить без просьбы.
 
 ## Чипы месяца через год · дек 2026
 
@@ -36,7 +43,7 @@
 
 - **Симптом:** выбор `11.09.2026` сохранялся как `11.08` (следующее 11-е от сегодня).
 - **Причина:** API писал только `day_of_month`, `due_date = NULL`; `reminder_due_on()` считал ежемесячное 11-е.
-- **Фикс:** `create_reminder` / `update_reminder` сохраняют `due_date`; `reminder_due_on()` — если `due_date >= today`, берёт её; после — ежемесячный повтор по числу.
+- **Фикс:** `create_reminder` / `update_reminder` сохраняют `due_date`; `reminder_due_on()` — если `due_date >= today`, берёт её; после — ежемесячный повтор по числу, только если `repeat_monthly`.
 - **Важно:** напоминания, созданные до фикса с `due_date = NULL`, нужно пересоздать.
 
 ## Главное (июль 2026)

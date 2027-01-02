@@ -151,7 +151,9 @@ CREATE TABLE IF NOT EXISTS finance_reminders (
     label          TEXT NOT NULL,
     amount_hint    NUMERIC(12, 2),
     is_active      BOOLEAN NOT NULL DEFAULT true,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    due_date       DATE,
+    repeat_monthly BOOLEAN NOT NULL DEFAULT true
 );
 
 INSERT INTO finance_categories (slug, name, kind, group_name, color_key, is_fixed, sort_order) VALUES

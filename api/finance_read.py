@@ -314,7 +314,7 @@ def list_finance_reminders(conn: psycopg.Connection) -> list[dict[str, Any]]:
 
     rows = conn.execute(
         """
-        SELECT r.id, r.day_of_month, r.due_date, r.label, r.amount_hint, r.is_active, r.category_id,
+        SELECT r.id, r.day_of_month, r.due_date, r.repeat_monthly, r.label, r.amount_hint, r.is_active, r.category_id,
                c.slug AS category_slug, c.name AS category_name
         FROM finance_reminders r
         LEFT JOIN finance_categories c ON c.id = r.category_id
