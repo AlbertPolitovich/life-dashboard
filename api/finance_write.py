@@ -221,6 +221,22 @@ def _parse_due_date(body: dict[str, Any]) -> date | None:
         return None
 
 
+def _parse_repeat_monthly(body: dict[str, Any], default: bool) -> bool:
+    if "repeatMonthly" in body:
+        raw = body.get("repeatMonthly")
+    elif "repeat_monthly" in body:
+        raw = body.get("repeat_monthly")
+    else:
+        return default
+    if isinstance(raw, bool):
+        return raw
+    if raw in (1, "1", "true", "True", "yes", "on"):
+        return True
+    if raw in (0, "0", "false", "False", "no", "off", None, ""):
+        return False
+    return bool(raw)
+
+
 def create_reminder(conn: psycopg.Connection, body: dict[str, Any]) -> dict[str, Any]:
     due_date = _parse_due_date(body)
     day_of_month = None
@@ -255,12 +271,16 @@ def create_reminder(conn: psycopg.Connection, body: dict[str, Any]) -> dict[str,
 
     is_active = body.get("isActive", body.get("is_active", True))
     is_active = bool(is_active)
+    # Новые напоминания без флага — разовые; существующие в БД остаются true.
+    repeat_monthly = _parse_repeat_monthly(body, default=False)
 
     row = conn.execute(
         """
-        INSERT INTO finance_reminders (day_of_month, due_date, category_id, label, amount_hint, is_active)
-        VALUES (%s, %s, %s, %s, %s, %s)
-        RETURNING id, day_of_month, due_date, label, amount_hint, is_active, category_id
+        INSERT INTO finance_reminders (
+            day_of_month, due_date, category_id, label, amount_hint, is_active, repeat_monthly
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING id, day_of_month, due_date, repeat_monthly, label, amount_hint, is_active, category_id
         """,
         (
             day_of_month,
@@ -269,6 +289,7 @@ def create_reminder(conn: psycopg.Connection, body: dict[str, Any]) -> dict[str,
             label,
             Decimal(str(amount_hint)) if amount_hint else None,
             is_active,
+            repeat_monthly,
         ),
     ).fetchone()
 
@@ -285,7 +306,7 @@ def update_reminder(
     body: dict[str, Any],
 ) -> dict[str, Any]:
     existing = conn.execute(
-        "SELECT id, day_of_month, due_date, label, amount_hint, is_active, category_id FROM finance_reminders WHERE id = %s",
+        "SELECT id, day_of_month, due_date, repeat_monthly, label, amount_hint, is_active, category_id FROM finance_reminders WHERE id = %s",
         (reminder_id,),
     ).fetchone()
     if not existing:
@@ -342,14 +363,19 @@ def update_reminder(
     if "isActive" in body or "is_active" in body:
         is_active = bool(body.get("isActive", body.get("is_active")))
 
+    repeat_monthly = bool(existing["repeat_monthly"])
+    if "repeatMonthly" in body or "repeat_monthly" in body:
+        repeat_monthly = _parse_repeat_monthly(body, default=repeat_monthly)
+
     row = conn.execute(
         """
         UPDATE finance_reminders
-        SET day_of_month = %s, due_date = %s, category_id = %s, label = %s, amount_hint = %s, is_active = %s
+        SET day_of_month = %s, due_date = %s, category_id = %s, label = %s, amount_hint = %s,
+            is_active = %s, repeat_monthly = %s
         WHERE id = %s
-        RETURNING id, day_of_month, due_date, label, amount_hint, is_active, category_id
+        RETURNING id, day_of_month, due_date, repeat_monthly, label, amount_hint, is_active, category_id
         """,
-        (day_of_month, due_date, category_id, label, amount_hint, is_active, reminder_id),
+        (day_of_month, due_date, category_id, label, amount_hint, is_active, repeat_monthly, reminder_id),
     ).fetchone()
     cat = _get_category(conn, int(row["category_id"])) if row["category_id"] else None
     return {"ok": True, "reminder": _reminder_row_to_api(row, cat)}

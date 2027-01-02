@@ -645,14 +645,23 @@ def _as_date(raw: Any) -> date | None:
         return None
 
 
+def reminder_repeats_monthly(row: dict[str, Any]) -> bool:
+    raw = row.get("repeat_monthly")
+    if raw is None:
+        return True
+    return bool(raw)
+
+
 def reminder_due_on(row: dict[str, Any], ref: date | None = None) -> date | None:
-    """Ближайшее наступление: due_date если в будущем, иначе ежемесячно в day_of_month."""
+    """Ближайшее наступление: due_date если в будущем; иначе ежемесячно, если repeat_monthly."""
     ref = ref or today_msk()
-    dom = int(row["day_of_month"])
     stored_due = _as_date(row.get("due_date"))
     if stored_due is not None and stored_due >= ref:
         return stored_due
+    if not reminder_repeats_monthly(row):
+        return None
 
+    dom = int(row["day_of_month"])
     day_this_month = min(dom, calendar.monthrange(ref.year, ref.month)[1])
     candidate = date(ref.year, ref.month, day_this_month)
     if candidate >= ref:
@@ -666,10 +675,13 @@ def reminder_due_on(row: dict[str, Any], ref: date | None = None) -> date | None
 def reminder_to_api(row: dict[str, Any], ref: date | None = None) -> dict[str, Any]:
     ref = ref or today_msk()
     due = reminder_due_on(row, ref)
+    stored_due = _as_date(row.get("due_date"))
     return {
         "id": int(row["id"]),
         "dayOfMonth": int(row["day_of_month"]),
         "dueDate": due.isoformat() if due else None,
+        "storedDueDate": stored_due.isoformat() if stored_due else None,
+        "repeatMonthly": reminder_repeats_monthly(row),
         "label": row["label"],
         "amountHint": round_money(num(row["amount_hint"])) if row["amount_hint"] is not None else None,
         "isActive": bool(row["is_active"]),
@@ -687,7 +699,7 @@ def upcoming_reminders(
     ref = today or today_msk()
     rows = conn.execute(
         """
-        SELECT r.id, r.day_of_month, r.due_date, r.label, r.amount_hint, r.is_active,
+        SELECT r.id, r.day_of_month, r.due_date, r.repeat_monthly, r.label, r.amount_hint, r.is_active,
                r.category_id, c.slug AS category_slug, c.name AS category_name
         FROM finance_reminders r
         LEFT JOIN finance_categories c ON c.id = r.category_id

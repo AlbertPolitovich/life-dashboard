@@ -11,7 +11,7 @@
 
 ## Статус
 
-- [x] Postgres (`docker-compose`, `db/schema.sql` + `db/migrations/001`…`031`)
+- [x] Postgres (`docker-compose`, `db/schema.sql` + `db/migrations/001`…`032`)
 - [x] FastAPI чтение + запись (`api/`, порт **8765**)
 - [x] Mini App в проде — см. `context_bot_miniapp.md`
 - [x] SQL-бот пишет день (routine + sport), цели месяца

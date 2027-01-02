@@ -40,7 +40,7 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 
 **Cache-bust (актуально по `mini-app/index.html`, проверить перед правкой UI):**
 
-`styles.css?v=20261230-finance-sheet` · `app.js?v=20261230-wife-cal-upload` · `wife-calendar.js?v=20261230-wife-cal-upload` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20261230-finance-sheet` ·
+`styles.css?v=20270102-reminder-repeat` · `app.js?v=20261230-wife-cal-upload` · `wife-calendar.js?v=20261230-wife-cal-upload` · `charts.js?v=20261205-prepare-day-fix` · `manifest.webmanifest?v=20261121-tim710` · `finance.js?v=20270102-reminder-repeat` ·
 `ledger.js?v=20261228-repair-rename` · `diary.js?v=20261208-month-year`
 
 ## Календарь жены · неделя + месяц · дек 2026
@@ -71,6 +71,13 @@ cd api && ./run.sh          # .venv (или ../bot/.venv, если осталс�
 - `today_msk()` вместо `date.today()` в finance/diary/ledger/nutrition.
 - Ledger YoY скрыт до апреля текущего года; export «Год» принимает `year`.
 - Дневник 1-го числа: статус смотрит ещё и вчера (прошлый месяц).
+
+## Напоминания · повтор ежемесячно · янв 2027
+
+- Форма создания: чекбокс «Повторять ежемесячно», по умолчанию **выкл**.
+- Колонка `finance_reminders.repeat_monthly` (`032`, DEFAULT **true**): старые напоминания продолжают повторяться.
+- Новые сохранения пишут `false`, если чекбокс не отмечен. Разовое показывается в свою дату и на следующий месяц не возвращается.
+- Миграцию на прод не применять без явной просьбы. Cache: `finance.js` / `styles.css` `?v=20270102-reminder-repeat`.
 
 ## Напоминания Финансы/Обзор · дек 2026
 
@@ -242,7 +249,7 @@ KPI 2×2 → Заполнить → КБЖУ → Финансы → Дневни
 | Дневник | `/diary/*` · `GET /diary/suggest-tokens` |
 | Ledger | `/ledger/*` incl. `POST /ledger/inbox/dismiss` · `PATCH /ledger/car/tech/odometer` |
 
-Миграции: `db/migrations/001`…`031` (нет `021`–`023` в репо — норма). Базовая схема: `db/schema.sql`.
+Миграции: `db/migrations/001`…`032` (нет `021`–`023` в репо — норма). Базовая схема: `db/schema.sql`.
 
 ---
 

@@ -4580,6 +4580,17 @@ button.kpi-card:active {
   margin-bottom: 6px;
 }
 
+.finance-reminder-form__repeat {
+  cursor: pointer;
+}
+
+.finance-reminder-form__repeat input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent, #3685bf);
+}
+
 .finance-reminder-form__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
