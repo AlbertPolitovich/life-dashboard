@@ -35,6 +35,8 @@
     "rebenok",
   ];
 
+  const EXPENSE_FREQUENT_SLUGS = ["eda", "kafe", "proezd", "taksi", "rebenok"];
+
   const INCOME_BAR_COLORS = ["#1f8a65", "#2e9d72", "#40b080", "#52c38e", "#64d69c"];
   const FINANCE_TAB_ORDER = ["overview", "metrics", "categories", "plan", "history"];
   const HISTORY_VISIBLE_LIMIT = 10;
@@ -97,6 +99,10 @@
     sheetCategoryId: null,
     sheetShowAll: false,
     sheetWheelOpen: false,
+    sheetCalOpen: false,
+    sheetCalYear: new Date().getFullYear(),
+    sheetCalMonth: new Date().getMonth() + 1,
+    sheetSaving: false,
     txnKbInsetBound: false,
     deleteTxnId: null,
     categoryDrill: null,
@@ -397,10 +403,37 @@
     return `${wd} · ${day} ${month} ▾`;
   }
 
+  function formatTxnDateChip(iso) {
+    const d = new Date((iso || txnWheelIso()) + "T12:00:00");
+    const month = (monthNamesShort[d.getMonth()] || "").toLowerCase();
+    return `${d.getDate()} ${month}`.trim();
+  }
+
   function updateTxnDateBtn() {
     if (els.sheetDateBtn) {
       els.sheetDateBtn.textContent = formatTxnDateBtn(txnWheelIso());
     }
+    syncTxnDateChips();
+  }
+
+  function syncTxnDateChips() {
+    if (!els.sheetDates) return;
+    const iso = txnWheelIso();
+    const today = todayIso();
+    const yesterday = shiftDaysIso(today, -1);
+    const other = iso !== today && iso !== yesterday;
+    els.sheetDates.querySelectorAll("[data-date-chip]").forEach((btn) => {
+      const kind = btn.dataset.dateChip;
+      let on = false;
+      if (kind === "today") on = !fin.sheetCalOpen && iso === today;
+      else if (kind === "yesterday") on = !fin.sheetCalOpen && iso === yesterday;
+      else if (kind === "other") {
+        on = other || fin.sheetCalOpen;
+        btn.textContent = other ? formatTxnDateChip(iso) : "Другая";
+        btn.setAttribute("aria-expanded", fin.sheetCalOpen ? "true" : "false");
+      }
+      btn.classList.toggle("is-active", on);
+    });
   }
 
   function renderTxnWheelDay() {
@@ -500,6 +533,7 @@
     }
     const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
     root.style.setProperty("--finance-kb-inset", `${inset}px`);
+    requestAnimationFrame(syncSheetMoreHint);
   }
 
   function bindTxnSheetKeyboardInset() {
@@ -511,25 +545,95 @@
     window.addEventListener("resize", sync);
   }
 
-  function openTxnSheetWheel() {
-    if (!els.sheetWheelWrap) return;
-    fin.sheetWheelOpen = true;
-    els.sheetAmount?.blur?.();
-    els.sheetWheelWrap.hidden = false;
-    if (els.sheetDateBtn) els.sheetDateBtn.setAttribute("aria-expanded", "true");
-    renderTxnWheel();
+  function isoFromParts(year, month, day) {
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 
-  function closeTxnSheetWheel() {
-    fin.sheetWheelOpen = false;
-    if (els.sheetWheelWrap) els.sheetWheelWrap.hidden = true;
-    if (els.sheetDateBtn) els.sheetDateBtn.setAttribute("aria-expanded", "false");
+  function setTxnDateIso(iso) {
+    setWheelFromIso(fin.txnWheel, iso);
     updateTxnDateBtn();
   }
 
+  function renderTxnCalendar() {
+    if (!els.sheetCalDays || !els.sheetCalTitle) return;
+    const year = fin.sheetCalYear;
+    const month = fin.sheetCalMonth;
+    const titleMonth = monthNames[month - 1] || "";
+    els.sheetCalTitle.textContent = `${titleMonth} ${year}`.trim();
+    const first = new Date(year, month - 1, 1);
+    const mondayIndex = (first.getDay() + 6) % 7;
+    const dim = daysInMonth(year, month);
+    const selected = txnWheelIso();
+    const today = todayIso();
+    let html = "";
+    for (let i = 0; i < mondayIndex; i += 1) {
+      html += `<span class="finance-sheet__cal-day is-mute"></span>`;
+    }
+    for (let day = 1; day <= dim; day += 1) {
+      const iso = isoFromParts(year, month, day);
+      const cls = [
+        "finance-sheet__cal-day",
+        iso === selected ? "is-selected" : "",
+        iso === today ? "is-today" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      html += `<button type="button" class="${cls}" data-cal-day="${iso}">${day}</button>`;
+    }
+    els.sheetCalDays.innerHTML = html;
+    els.sheetCalDays.querySelectorAll("[data-cal-day]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setTxnDateIso(btn.dataset.calDay);
+        closeTxnCalendar();
+        focusTxnSheetAmount();
+      });
+    });
+  }
+
+  function openTxnCalendar() {
+    if (!els.sheetCal) return;
+    fin.sheetCalOpen = true;
+    fin.sheetWheelOpen = true;
+    const iso = txnWheelIso();
+    fin.sheetCalYear = Number(iso.slice(0, 4));
+    fin.sheetCalMonth = Number(iso.slice(5, 7));
+    els.sheetAmount?.blur?.();
+    setElHidden(els.sheetCal, false);
+    renderTxnCalendar();
+    syncTxnDateChips();
+    requestAnimationFrame(syncSheetMoreHint);
+  }
+
+  function closeTxnCalendar() {
+    fin.sheetCalOpen = false;
+    fin.sheetWheelOpen = false;
+    if (els.sheetCal) setElHidden(els.sheetCal, true);
+    syncTxnDateChips();
+    requestAnimationFrame(syncSheetMoreHint);
+  }
+
+  function toggleTxnCalendar() {
+    if (fin.sheetCalOpen) closeTxnCalendar();
+    else openTxnCalendar();
+  }
+
+  function shiftTxnCalendarMonth(delta) {
+    const dt = new Date(fin.sheetCalYear, fin.sheetCalMonth - 1 + delta, 1);
+    fin.sheetCalYear = dt.getFullYear();
+    fin.sheetCalMonth = dt.getMonth() + 1;
+    renderTxnCalendar();
+  }
+
+  function openTxnSheetWheel() {
+    openTxnCalendar();
+  }
+
+  function closeTxnSheetWheel() {
+    closeTxnCalendar();
+  }
+
   function toggleTxnSheetWheel() {
-    if (fin.sheetWheelOpen) closeTxnSheetWheel();
-    else openTxnSheetWheel();
+    toggleTxnCalendar();
   }
 
   function shiftDaysIso(iso, delta) {
@@ -2717,7 +2821,33 @@
   }
 
   function sheetChipSlugs() {
-    return fin.sheetKind === "income" ? INCOME_CHIP_SLUGS : EXPENSE_CHIP_SLUGS;
+    return fin.sheetKind === "income" ? INCOME_CHIP_SLUGS : EXPENSE_FREQUENT_SLUGS;
+  }
+
+  function sheetFrequentCategories() {
+    return sheetChipSlugs()
+      .map((slug) => fin.categories.find((c) => c.slug === slug))
+      .filter(Boolean);
+  }
+
+  function sheetRestCategories() {
+    const frequent = new Set(sheetChipSlugs());
+    return sheetCategories()
+      .filter((c) => !frequent.has(c.slug))
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.name.localeCompare(b.name, "ru"));
+  }
+
+  function syncSheetMoreHint() {
+    if (!els.sheetMoreHint || !els.sheetScroll) return;
+    const rest = sheetRestCategories();
+    if (!rest.length || fin.sheetCalOpen) {
+      setElHidden(els.sheetMoreHint, true);
+      return;
+    }
+    const canScroll = els.sheetScroll.scrollHeight - els.sheetScroll.clientHeight > 8;
+    const atBottom =
+      els.sheetScroll.scrollTop + els.sheetScroll.clientHeight >= els.sheetScroll.scrollHeight - 8;
+    setElHidden(els.sheetMoreHint, !canScroll || atBottom);
   }
 
   function sheetChipBtn(c, active) {
@@ -2743,12 +2873,12 @@
         if (t === els.sheetAmount) return;
         if (
           t.closest(
-            "#financeSheetClose, #financeSheetBackdrop, #financeSheetDateBtn, #financeSheetWheelWrap, .wheel-col, .wheel-item"
+            "#financeSheetClose, #financeSheetBackdrop, #financeSheetDates, #financeSheetCal"
           )
         ) {
           return;
         }
-        if (!fin.sheetWheelOpen && t.closest("button")) {
+        if (!fin.sheetCalOpen && t.closest("button")) {
           e.preventDefault();
         }
       },
@@ -2756,9 +2886,9 @@
     );
 
     els.sheetAmount?.addEventListener("blur", () => {
-      if (els.sheet.hidden || fin.sheetWheelOpen) return;
+      if (els.sheet.hidden || fin.sheetCalOpen) return;
       requestAnimationFrame(() => {
-        if (els.sheet.hidden || fin.sheetWheelOpen) return;
+        if (els.sheet.hidden || fin.sheetCalOpen) return;
         focusTxnSheetAmount();
       });
     });
@@ -2769,46 +2899,32 @@
       btn.addEventListener("click", () => {
         fin.sheetCategoryId = Number(btn.dataset.catId);
         renderSheetChips();
-        if (!fin.sheetWheelOpen) focusTxnSheetAmount();
+        if (!fin.sheetCalOpen) focusTxnSheetAmount();
       });
     });
   }
 
   function renderSheetChips() {
     if (!els.sheetChips) return;
-    const slugs = sheetChipSlugs();
-    const chips = fin.categories.filter((c) => slugs.includes(c.slug));
-    const extra = sheetCategories().filter((c) => !slugs.includes(c.slug));
-    let html = chips
+    const chips = sheetFrequentCategories();
+    els.sheetChips.innerHTML = chips
       .map((c) => sheetChipBtn(c, fin.sheetCategoryId === c.id))
       .join("");
-    if (extra.length) {
-      html += `<button type="button" class="finance-sheet__chip${fin.sheetShowAll ? " is-active" : ""}" data-sheet-more>${fin.sheetShowAll ? "Скрыть ↑" : "Ещё →"}</button>`;
-    }
-    els.sheetChips.innerHTML = html;
     bindSheetChipClicks(els.sheetChips);
-    els.sheetChips.querySelector("[data-sheet-more]")?.addEventListener("click", () => {
-      fin.sheetShowAll = !fin.sheetShowAll;
-      renderSheetChips();
-      renderSheetMore();
-    });
     renderSheetMore();
+    requestAnimationFrame(syncSheetMoreHint);
   }
 
   function renderSheetMore() {
     if (!els.sheetMore) return;
-    if (!fin.sheetShowAll) {
-      els.sheetMore.innerHTML = "";
-      setElHidden(els.sheetMore, true);
-      return;
-    }
-    const slugs = new Set(sheetChipSlugs());
-    const extra = sheetCategories().filter((c) => !slugs.has(c.slug));
+    const extra = sheetRestCategories();
     els.sheetMore.innerHTML = extra
       .map((c) => sheetChipBtn(c, fin.sheetCategoryId === c.id))
       .join("");
     setElHidden(els.sheetMore, extra.length === 0);
+    if (els.sheetRestLabel) setElHidden(els.sheetRestLabel, extra.length === 0);
     bindSheetChipClicks(els.sheetMore);
+    requestAnimationFrame(syncSheetMoreHint);
   }
 
   async function openTxnSheet(kind, categoryId) {
@@ -2817,7 +2933,7 @@
     fin.sheetShowAll = false;
     fin.sheetCategoryId = categoryId || null;
     if (!fin.sheetCategoryId) {
-      const slugs = kind === "income" ? INCOME_CHIP_SLUGS : EXPENSE_CHIP_SLUGS;
+      const slugs = kind === "income" ? INCOME_CHIP_SLUGS : EXPENSE_FREQUENT_SLUGS;
       const first = fin.categories.find((c) => c.slug === slugs[0]);
       fin.sheetCategoryId = first?.id || null;
     }
@@ -2830,8 +2946,9 @@
     }
     if (els.sheetAmount) els.sheetAmount.value = "";
     initTxnWheel(loadLastTxnDate());
-    closeTxnSheetWheel();
+    closeTxnCalendar();
     renderSheetChips();
+    if (els.sheetScroll) els.sheetScroll.scrollTop = 0;
     if (els.sheet) {
       els.sheet.hidden = false;
       syncFinanceSheetBodyLock();
@@ -2857,6 +2974,7 @@
   }
 
   async function submitTxn(closeAfter) {
+    if (fin.sheetSaving) return;
     const rawAmount = String(els.sheetAmount?.value || "").trim();
     const amount = Number(rawAmount.replace(",", "."));
     const hasAmount = rawAmount && amount > 0;
@@ -2868,6 +2986,7 @@
       throw new Error("Укажите сумму");
     }
     if (!fin.sheetCategoryId) throw new Error("Выберите категорию");
+    fin.sheetSaving = true;
     const txDate = txnWheelIso();
     const body = {
       txDate,
@@ -2875,26 +2994,31 @@
       amount,
       kind: fin.sheetKind,
     };
-    await api.apiPostJson("/finance/transactions", body);
-    saveLastTxnDate(txDate);
-    if (fin.appScreen === "detailFinance") {
-      await refreshDetail();
-    } else {
-      await loadHome({ fresh: true });
-    }
-    await window.LifeLedger?.onFinanceChange?.();
-    if (closeAfter) {
-      closeTxnSheet();
-    } else {
-      if (els.sheetAmount) els.sheetAmount.value = "";
-      initTxnWheel(loadLastTxnDate());
-      closeTxnSheetWheel();
-      updateTxnDateBtn();
-      focusTxnSheetAmount();
-      requestAnimationFrame(() => {
+    try {
+      await api.apiPostJson("/finance/transactions", body);
+      saveLastTxnDate(txDate);
+      if (fin.appScreen === "detailFinance") {
+        await refreshDetail();
+      } else {
+        await loadHome({ fresh: true });
+      }
+      await window.LifeLedger?.onFinanceChange?.();
+      if (closeAfter) {
+        closeTxnSheet();
+      } else {
+        if (els.sheetAmount) els.sheetAmount.value = "";
+        initTxnWheel(loadLastTxnDate());
+        closeTxnCalendar();
+        updateTxnDateBtn();
+        if (els.sheetScroll) els.sheetScroll.scrollTop = 0;
         focusTxnSheetAmount();
-        requestAnimationFrame(focusTxnSheetAmount);
-      });
+        requestAnimationFrame(() => {
+          focusTxnSheetAmount();
+          requestAnimationFrame(focusTxnSheetAmount);
+        });
+      }
+    } finally {
+      fin.sheetSaving = false;
     }
   }
 
@@ -2949,6 +3073,16 @@
     els.sheetAmount = $("financeSheetAmount");
     els.sheetChips = $("financeSheetChips");
     els.sheetMore = $("financeSheetMore");
+    els.sheetRestLabel = $("financeSheetRestLabel");
+    els.sheetMoreHint = $("financeSheetMoreHint");
+    els.sheetScroll = $("financeSheetScroll");
+    els.sheetDates = $("financeSheetDates");
+    els.sheetDateOther = $("financeSheetDateOther");
+    els.sheetCal = $("financeSheetCal");
+    els.sheetCalTitle = $("financeSheetCalTitle");
+    els.sheetCalDays = $("financeSheetCalDays");
+    els.sheetCalPrev = $("financeSheetCalPrev");
+    els.sheetCalNext = $("financeSheetCalNext");
     els.sheetDateBtn = $("financeSheetDateBtn");
     els.sheetWheelWrap = $("financeSheetWheelWrap");
     els.sheetWheelDay = $("financeSheetWheelDay");
@@ -3022,12 +3156,39 @@
 
     els.sheetBackdrop?.addEventListener("click", closeTxnSheet);
     els.sheetClose?.addEventListener("click", closeTxnSheet);
-    els.sheetDateBtn?.addEventListener("click", (e) => {
+    els.sheetDates?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-date-chip]");
+      if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
-      toggleTxnSheetWheel();
-      if (!fin.sheetWheelOpen) focusTxnSheetAmount();
+      const kind = btn.dataset.dateChip;
+      if (kind === "today") {
+        closeTxnCalendar();
+        setTxnDateIso(todayIso());
+        focusTxnSheetAmount();
+        return;
+      }
+      if (kind === "yesterday") {
+        closeTxnCalendar();
+        setTxnDateIso(shiftDaysIso(todayIso(), -1));
+        focusTxnSheetAmount();
+        return;
+      }
+      toggleTxnCalendar();
+      if (!fin.sheetCalOpen) focusTxnSheetAmount();
+      requestAnimationFrame(syncSheetMoreHint);
     });
+    els.sheetCalPrev?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      shiftTxnCalendarMonth(-1);
+    });
+    els.sheetCalNext?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      shiftTxnCalendarMonth(1);
+    });
+    els.sheetScroll?.addEventListener("scroll", () => syncSheetMoreHint(), { passive: true });
     bindTxnSheetAmountFocus();
     els.sheetSaveMore?.addEventListener("click", () => {
       submitTxn(false).catch((err) => alert(String(err.message || err)));
@@ -3099,8 +3260,9 @@
       return true;
     }
     if (els.sheet && !els.sheet.hidden) {
-      if (fin.sheetWheelOpen) {
-        closeTxnSheetWheel();
+      if (fin.sheetCalOpen || fin.sheetWheelOpen) {
+        closeTxnCalendar();
+        focusTxnSheetAmount();
         return true;
       }
       closeTxnSheet();

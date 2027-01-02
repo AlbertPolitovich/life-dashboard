@@ -9,6 +9,9 @@ FastAPI для дашборда, SQL-бота и Mini App.
 | GET | `/week?date=YYYY-MM-DD&month=YYYY-MM` | Продуктивность за пн–вс (цель = доля месячной) |
 | GET | `/day?date=YYYY-MM-DD` | Уже заполнено за день (форма Mini App) |
 | POST | `/write` | Запись: `prepareDay`, `writeRoutineBatch`, `writeSportBatch` |
+| GET | `/wife-calendar` | Календарь жены: живой файл, иначе снимок из репо |
+| POST | `/wife-calendar/import` | Заменить календарь из backup JSON My Calendar |
+| POST | `/wife-calendar/undo` | Вернуть одну прошлую версию календаря |
 
 ## Запуск
 

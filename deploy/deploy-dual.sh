@@ -41,6 +41,22 @@ deploy_code() {
     "${ROOT}/mini-app/" "${user}@${host}:${REMOTE}/mini-app/"
 }
 
+# Live calendar lives outside /opt/life-dashboard so rsync --delete cannot wipe uploads.
+ensure_wife_calendar_dir() {
+  local host="$1"
+  local user="${2:-root}"
+  echo "→ /var/lib/life-dashboard (календарь жены, не в папке деплоя)"
+  life_dashboard_ssh "${user}@${host}" bash -s <<'REMOTE'
+set -euo pipefail
+mkdir -p /var/lib/life-dashboard
+chown lifebot:lifebot /var/lib/life-dashboard
+chmod 750 /var/lib/life-dashboard
+if [[ -x /opt/life-dashboard/bot/.venv/bin/pip ]]; then
+  /opt/life-dashboard/bot/.venv/bin/pip install -q 'python-multipart>=0.0.9'
+fi
+REMOTE
+}
+
 restart_api() {
   local host="$1"
   local user="${2:-root}"
@@ -102,6 +118,7 @@ deploy_selectel() {
   life_dashboard_ssh_init
   life_dashboard_ssh "root@${SELECTEL_HOST}" "mkdir -p ${REMOTE}"
   deploy_code "${SELECTEL_HOST}"
+  ensure_wife_calendar_dir "${SELECTEL_HOST}"
   write_api_env "${SELECTEL_HOST}" "${SELECTEL_DB_URL}"
   restart_api "${SELECTEL_HOST}"
   life_dashboard_ssh_close

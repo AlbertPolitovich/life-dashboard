@@ -35,6 +35,28 @@ for f in "${OLD[@]:-}"; do
   rm -f -- "$f"
 done
 
+# Wife calendar live files (outside the deploy dir). Skip quietly if none yet.
+CAL_DIR="${WIFE_CALENDAR_DIR:-/var/lib/life-dashboard}"
+if [[ -f "${CAL_DIR}/wife_calendar.json" ]]; then
+  CAL_OUT="${BACKUP_DIR}/wife_calendar_${STAMP}.json"
+  cp -f "${CAL_DIR}/wife_calendar.json" "$CAL_OUT"
+  chmod 600 "$CAL_OUT"
+  if [[ -f "${CAL_DIR}/wife_calendar.prev.json" ]]; then
+    cp -f "${CAL_DIR}/wife_calendar.prev.json" "${BACKUP_DIR}/wife_calendar_prev_${STAMP}.json"
+    chmod 600 "${BACKUP_DIR}/wife_calendar_prev_${STAMP}.json"
+  fi
+  mapfile -t OLD_CAL < <(ls -1t "$BACKUP_DIR"/wife_calendar_*.json 2>/dev/null | tail -n +"$((KEEP + 1))" || true)
+  for f in "${OLD_CAL[@]:-}"; do
+    [[ -n "$f" ]] || continue
+    rm -f -- "$f"
+  done
+  mapfile -t OLD_PREV < <(ls -1t "$BACKUP_DIR"/wife_calendar_prev_*.json 2>/dev/null | tail -n +"$((KEEP + 1))" || true)
+  for f in "${OLD_PREV[@]:-}"; do
+    [[ -n "$f" ]] || continue
+    rm -f -- "$f"
+  done
+fi
+
 SIZE="$(du -h "$OUT" | awk '{print $1}')"
 COUNT="$(ls -1 "$BACKUP_DIR"/life_dashboard_*.dump 2>/dev/null | wc -l | tr -d ' ')"
 logger -t "$LOG_TAG" "OK $OUT size=$SIZE keep=$COUNT/$KEEP"

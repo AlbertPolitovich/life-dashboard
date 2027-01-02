@@ -1,88 +1,34 @@
 #!/usr/bin/env python3
-"""Normalize My Calendar backup JSON → api/data/wife_calendar.json (full replace).
+"""Normalize My Calendar backup JSON → live wife calendar file (full replace).
 
 Usage:
   python3 scripts/import_wife_calendar.py /path/to/backup_mycalendar_….json
 
 Times: timed events → Europe/Moscow; all-day → calendar date from UTC midnight.
-No DB. Redeploy after replace so Selectel picks up the file.
+Writes the live file (WIFE_CALENDAR_DIR or /var/lib/life-dashboard), keeps one
+previous copy, and does not need a DB. The API reads the live file first and
+falls back to api/data/wife_calendar.json.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-OUT = REPO / "api" / "data" / "wife_calendar.json"
-MSK = timezone(timedelta(hours=3))
+sys.path.insert(0, str(REPO / "api"))
 
-
-def normalize(raw: dict, source_name: str) -> dict:
-    events_out: list[dict] = []
-    for e in raw.get("events") or []:
-        st_ms = int(e["startTime"])
-        et_ms = int(e.get("endTime") or e["startTime"])
-        all_day = bool(e.get("isAllDay"))
-        color = (e.get("color") or {}).get("hex") or "cccccc"
-        if not str(color).startswith("#"):
-            color = f"#{color}"
-        st_utc = datetime.fromtimestamp(st_ms / 1000, tz=timezone.utc)
-        et_utc = datetime.fromtimestamp(et_ms / 1000, tz=timezone.utc)
-        if all_day:
-            date = st_utc.date().isoformat()
-            end_date = et_utc.date().isoformat()
-            start_iso = end_iso = start_hm = end_hm = None
-        else:
-            st_msk = st_utc.astimezone(MSK)
-            et_msk = et_utc.astimezone(MSK)
-            date = st_msk.date().isoformat()
-            end_date = et_msk.date().isoformat()
-            start_iso = st_msk.isoformat()
-            end_iso = et_msk.isoformat()
-            start_hm = st_msk.strftime("%H:%M")
-            end_hm = et_msk.strftime("%H:%M")
-        events_out.append(
-            {
-                "id": e.get("id"),
-                "title": (e.get("title") or "").strip() or "Без названия",
-                "allDay": all_day,
-                "date": date,
-                "endDate": end_date,
-                "start": start_iso,
-                "end": end_iso,
-                "startHm": start_hm,
-                "endHm": end_hm,
-                "color": str(color).lower(),
-            }
-        )
-
-    events_out.sort(
-        key=lambda ev: (
-            ev["date"],
-            0 if ev["allDay"] else 1,
-            ev.get("startHm") or "",
-            ev["title"].lower(),
-        )
-    )
-    return {
-        "ok": True,
-        "timezone": "Europe/Moscow",
-        "importedAt": datetime.now(MSK).isoformat(timespec="seconds"),
-        "source": {
-            "app": raw.get("app"),
-            "appVersion": raw.get("appVersion"),
-            "formatVersion": raw.get("formatVersion"),
-            "platform": raw.get("platform"),
-            "exportedAt": raw.get("exportedAt"),
-            "file": source_name,
-        },
-        "eventCount": len(events_out),
-        "events": events_out,
-    }
+from wife_calendar_store import (  # noqa: E402
+    CalendarImportError,
+    import_backup_file,
+    live_path,
+    parse_backup_bytes,
+    replace_from_backup_bytes,
+    _atomic_write_bytes,
+    _payload_bytes,
+    _bust_cache,
+)
 
 
 def main() -> int:
@@ -92,24 +38,31 @@ def main() -> int:
         "-o",
         "--output",
         type=Path,
-        default=OUT,
-        help=f"Output path (default: {OUT})",
+        default=None,
+        help=f"Output path (default: live file {live_path()})",
     )
     args = parser.parse_args()
     if not args.backup.is_file():
         print(f"File not found: {args.backup}", file=sys.stderr)
         return 1
-    raw = json.loads(args.backup.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or "events" not in raw:
-        print("Expected My Calendar backup with top-level events[]", file=sys.stderr)
+    try:
+        if args.output is None:
+            payload = import_backup_file(args.backup)
+            out = live_path()
+        else:
+            data = args.backup.read_bytes()
+            payload = parse_backup_bytes(data, args.backup.name)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_write_bytes(args.output, _payload_bytes(payload))
+            _bust_cache()
+            out = args.output
+    except CalendarImportError as exc:
+        print(exc.message, file=sys.stderr)
         return 1
-    payload = normalize(raw, args.backup.name)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Wrote {args.output} ({payload['eventCount']} events)")
+    except OSError as exc:
+        print(f"Cannot write calendar: {exc}", file=sys.stderr)
+        return 1
+    print(f"Wrote {out} ({payload['eventCount']} events)")
     return 0
 
 

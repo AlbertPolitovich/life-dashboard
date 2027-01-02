@@ -508,6 +508,24 @@
         <p class="wife-cal-month-agenda-block__title" id="wifeCalMonthAgendaTitle">—</p>
         <div class="wife-cal__agenda" id="wifeCalMonthAgenda" aria-label="События дня"></div>
       </div>
+      <div class="wife-cal-upload" id="wifeCalUpload">
+        <p class="wife-cal-upload__meta" id="wifeCalUploadMeta">—</p>
+        <p class="wife-cal-upload__status" id="wifeCalUploadStatus" hidden></p>
+        <div class="wife-cal-upload__actions">
+          <button type="button" class="cta-btn cta-btn--inline" id="wifeCalUploadBtn">Загрузить backup</button>
+          <button type="button" class="cta-btn cta-btn--inline cta-btn--secondary" id="wifeCalUndoBtn" hidden>Вернуть прошлый</button>
+        </div>
+        <input type="file" id="wifeCalUploadInput" accept="application/json,.json,application/octet-stream" hidden />
+      </div>
+      <div class="wife-cal-confirm" id="wifeCalConfirm" hidden>
+        <div class="wife-cal-confirm__card" role="dialog" aria-modal="true" aria-labelledby="wifeCalConfirmText">
+          <p class="wife-cal-confirm__text" id="wifeCalConfirmText">Заменить календарь?</p>
+          <div class="wife-cal-confirm__actions">
+            <button type="button" class="cta-btn cta-btn--inline cta-btn--secondary" id="wifeCalConfirmCancel">Отмена</button>
+            <button type="button" class="cta-btn cta-btn--inline" id="wifeCalConfirmOk">Заменить</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="flow-screen" id="flowDiaryEditor" hidden>
@@ -657,28 +675,34 @@
         <div class="finance-sheet__amount-wrap finance-sheet__amount-wrap--expense" id="financeSheetAmountWrap">
           <input class="finance-sheet__amount" id="financeSheetAmount" inputmode="decimal" placeholder="0 ₽" aria-label="Сумма" />
         </div>
-        <div class="finance-sheet__date-row">
-          <span class="finance-sheet__date-label">Дата</span>
-          <button type="button" class="finance-sheet__date-btn" id="financeSheetDateBtn" aria-expanded="false">—</button>
+        <div class="finance-sheet__dates" id="financeSheetDates">
+          <button type="button" class="finance-sheet__datechip" data-date-chip="today">Сегодня</button>
+          <button type="button" class="finance-sheet__datechip" data-date-chip="yesterday">Вчера</button>
+          <button type="button" class="finance-sheet__datechip" data-date-chip="other" id="financeSheetDateOther" aria-expanded="false">Другая</button>
         </div>
-        <div class="finance-sheet__wheel-wrap" id="financeSheetWheelWrap" hidden>
-          <div class="wheel-picker wheel-picker--compact" id="financeSheetWheel">
-            <div class="wheel-picker__frame"></div>
-            <div class="wheel-col" id="financeSheetWheelDay"></div>
-            <div class="wheel-col" id="financeSheetWheelMonth"></div>
-            <div class="wheel-col" id="financeSheetWheelYear"></div>
+        <div class="finance-sheet__cal" id="financeSheetCal" hidden>
+          <div class="finance-sheet__cal-head">
+            <button type="button" class="finance-sheet__cal-nav" id="financeSheetCalPrev" aria-label="Предыдущий месяц">‹</button>
+            <p class="finance-sheet__cal-title" id="financeSheetCalTitle">—</p>
+            <button type="button" class="finance-sheet__cal-nav" id="financeSheetCalNext" aria-label="Следующий месяц">›</button>
           </div>
+          <div class="finance-sheet__cal-wd" aria-hidden="true">
+            <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+          </div>
+          <div class="finance-sheet__cal-days" id="financeSheetCalDays"></div>
         </div>
       </div>
       <div class="finance-sheet__scroll" id="financeSheetScroll">
-        <p class="finance-sheet__label">Категория</p>
+        <p class="finance-sheet__label" id="financeSheetFreqLabel">Частые сверху</p>
         <div class="finance-sheet__chips" id="financeSheetChips"></div>
+        <p class="finance-sheet__label" id="financeSheetRestLabel" hidden>Остальные</p>
         <div class="finance-sheet__more" id="financeSheetMore" hidden></div>
       </div>
       <div class="finance-sheet__sticky-foot">
+        <p class="finance-sheet__more-hint" id="financeSheetMoreHint" hidden>↓ ещё категории ниже</p>
         <div class="finance-sheet__actions">
           <button type="button" class="finance-sheet__btn finance-sheet__btn--secondary" id="financeSheetSaveMore">Сохр. + ещё</button>
-          <button type="button" class="finance-sheet__btn finance-sheet__btn--primary" id="financeSheetDone">Готово</button>
+          <button type="button" class="finance-sheet__btn finance-sheet__btn--primary" id="financeSheetDone">Сохранить</button>
         </div>
       </div>
     </div>
@@ -837,7 +861,7 @@
   <script src="finance.js?v=20270102-reminder-repeat"></script>
   <script src="diary.js?v=20261208-month-year"></script>
   <script src="ledger.js?v=20261228-repair-rename"></script>
-  <script src="wife-calendar.js?v=20261209-wife-cal-title"></script>
-  <script src="app.js?v=20261209-wife-cal-title"></script>
+  <script src="wife-calendar.js?v=20261230-wife-cal-upload"></script>
+  <script src="app.js?v=20261230-wife-cal-upload"></script>
 </body>
 </html>

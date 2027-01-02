@@ -1,6 +1,7 @@
 /**
  * Календарь жены — недельный виджет на Home + месяц (flow-screen).
- * Данные: GET /wife-calendar (JSON-файл, без БД). Только чтение.
+ * Данные: GET /wife-calendar (живой файл, иначе снимок в репо; без БД).
+ * Обновление: загрузка backup JSON на экране месяца.
  */
 (function () {
   "use strict";
@@ -61,6 +62,15 @@
     yearMax: 2027,
     loaded: false,
     loadError: "",
+    eventCount: 0,
+    dateFrom: "",
+    dateTo: "",
+    canUndo: false,
+    importedAt: "",
+    showRange: false,
+    pendingFile: null,
+    pendingCount: 0,
+    uploadBusy: false,
   };
 
   let setElHidden = (el, hidden) => {
@@ -68,6 +78,9 @@
   };
   let setScreen = () => {};
   let apiGet = async () => ({ ok: false });
+  let apiFetch = async () => ({ ok: false });
+  let apiUrl = (path) => path;
+  let apiReadJson = async () => ({ ok: false });
 
   let zoneBtn,
     zoneOpenBtn,
@@ -85,7 +98,16 @@
     yearPicker,
     monthWrap,
     monthAgenda,
-    monthAgendaTitle;
+    monthAgendaTitle,
+    uploadMeta,
+    uploadStatus,
+    uploadBtn,
+    undoBtn,
+    uploadInput,
+    confirmBox,
+    confirmText,
+    confirmCancel,
+    confirmOk;
 
   function todayIso() {
     const d = new Date();
@@ -148,6 +170,15 @@
     monthWrap = document.getElementById("wifeCalMonthWrap");
     monthAgenda = document.getElementById("wifeCalMonthAgenda");
     monthAgendaTitle = document.getElementById("wifeCalMonthAgendaTitle");
+    uploadMeta = document.getElementById("wifeCalUploadMeta");
+    uploadStatus = document.getElementById("wifeCalUploadStatus");
+    uploadBtn = document.getElementById("wifeCalUploadBtn");
+    undoBtn = document.getElementById("wifeCalUndoBtn");
+    uploadInput = document.getElementById("wifeCalUploadInput");
+    confirmBox = document.getElementById("wifeCalConfirm");
+    confirmText = document.getElementById("wifeCalConfirmText");
+    confirmCancel = document.getElementById("wifeCalConfirmCancel");
+    confirmOk = document.getElementById("wifeCalConfirmOk");
   }
 
   function bindEvents() {
@@ -191,6 +222,33 @@
       monthTitleBtn.addEventListener("click", () => {
         state.yearPickerOpen = !state.yearPickerOpen;
         renderYearPicker();
+      });
+    }
+    if (uploadBtn) {
+      uploadBtn.addEventListener("click", () => {
+        if (state.uploadBusy) return;
+        if (uploadInput) uploadInput.click();
+      });
+    }
+    if (uploadInput) {
+      uploadInput.addEventListener("change", () => {
+        const file = uploadInput.files && uploadInput.files[0];
+        uploadInput.value = "";
+        if (file) onBackupPicked(file);
+      });
+    }
+    if (undoBtn) {
+      undoBtn.addEventListener("click", () => undoPrevious());
+    }
+    if (confirmCancel) {
+      confirmCancel.addEventListener("click", () => closeConfirm());
+    }
+    if (confirmOk) {
+      confirmOk.addEventListener("click", () => confirmReplace());
+    }
+    if (confirmBox) {
+      confirmBox.addEventListener("click", (e) => {
+        if (e.target === confirmBox) closeConfirm();
       });
     }
   }
@@ -271,12 +329,22 @@
         state.loadError = "";
         state.events = Array.isArray(data.events) ? data.events : [];
         state.byDate = indexEvents(state.events);
+        state.eventCount = Number(data.eventCount) || state.events.length;
+        state.dateFrom = data.dateFrom || "";
+        state.dateTo = data.dateTo || "";
+        state.canUndo = Boolean(data.canUndo);
+        state.importedAt = data.importedAt || "";
       }
       state.loaded = true;
     } catch (err) {
       state.loadError = String(err?.message || err);
       state.events = [];
       state.byDate = new Map();
+      state.eventCount = 0;
+      state.dateFrom = "";
+      state.dateTo = "";
+      state.canUndo = false;
+      state.importedAt = "";
       state.loaded = true;
     }
   }
@@ -516,10 +584,166 @@
     renderEventList(monthAgenda, iso);
   }
 
+  function formatDayMonthYear(iso) {
+    if (!iso) return "";
+    const d = parseIso(iso);
+    return `${d.getDate()} ${MONTH_NAMES_GEN[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function eventsWord(n) {
+    const n10 = n % 10;
+    const n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return "событие";
+    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return "события";
+    return "событий";
+  }
+
+  function setUploadStatus(text, isError) {
+    if (!uploadStatus) return;
+    if (!text) {
+      uploadStatus.hidden = true;
+      uploadStatus.textContent = "";
+      uploadStatus.classList.remove("is-error");
+      return;
+    }
+    uploadStatus.hidden = false;
+    uploadStatus.textContent = text;
+    uploadStatus.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function formatImportedDay(iso) {
+    if (!iso) return "";
+    const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return "";
+    return `${m[3]}.${m[2]}`;
+  }
+
+  function renderUploadPanel() {
+    if (uploadMeta) {
+      if (state.loadError) {
+        uploadMeta.textContent = state.loadError;
+      } else {
+        const n = state.eventCount || 0;
+        let line = `${n} ${eventsWord(n)}`;
+        if (state.showRange && state.dateFrom && state.dateTo) {
+          line += ` · ${formatDayMonthYear(state.dateFrom)} — ${formatDayMonthYear(state.dateTo)}`;
+        } else {
+          const day = formatImportedDay(state.importedAt);
+          if (day) line += ` · загружен ${day}`;
+        }
+        uploadMeta.textContent = line;
+      }
+    }
+    if (undoBtn) undoBtn.hidden = !state.canUndo;
+    if (uploadBtn) uploadBtn.disabled = state.uploadBusy;
+    if (undoBtn) undoBtn.disabled = state.uploadBusy;
+  }
+
+  function closeConfirm() {
+    state.pendingFile = null;
+    state.pendingCount = 0;
+    if (confirmBox) confirmBox.hidden = true;
+  }
+
+  async function onBackupPicked(file) {
+    setUploadStatus("", false);
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadStatus("Файл слишком большой", true);
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch (_err) {
+      setUploadStatus("Это не JSON", true);
+      return;
+    }
+    if (!parsed || !Array.isArray(parsed.events)) {
+      setUploadStatus("В файле нет списка событий", true);
+      return;
+    }
+    if (!parsed.events.length) {
+      setUploadStatus("В файле нет событий", true);
+      return;
+    }
+    state.pendingFile = file;
+    state.pendingCount = parsed.events.length;
+    const now = state.eventCount || 0;
+    if (confirmText) {
+      confirmText.textContent = `Заменить календарь? Сейчас ${now} событий. В файле будет ${state.pendingCount}`;
+    }
+    if (confirmBox) confirmBox.hidden = false;
+  }
+
+  async function postCalendar(path, body) {
+    const res = await apiFetch(apiUrl(path), {
+      method: "POST",
+      body,
+    });
+    const data = await apiReadJson(res);
+    if (!res.ok || !data?.ok) {
+      throw new Error(data?.error || "Ошибка запроса");
+    }
+    return data;
+  }
+
+  async function applyCalendarPayload(data, okText) {
+    state.loadError = "";
+    state.events = Array.isArray(data.events) ? data.events : [];
+    state.byDate = indexEvents(state.events);
+    state.eventCount = Number(data.eventCount) || state.events.length;
+    state.dateFrom = data.dateFrom || "";
+    state.dateTo = data.dateTo || "";
+    state.canUndo = Boolean(data.canUndo);
+    state.importedAt = data.importedAt || "";
+    state.showRange = true;
+    state.loaded = true;
+    renderHomeWidget();
+    renderMonthScreen();
+    setUploadStatus(okText, false);
+  }
+
+  async function confirmReplace() {
+    const file = state.pendingFile;
+    closeConfirm();
+    if (!file || state.uploadBusy) return;
+    state.uploadBusy = true;
+    renderUploadPanel();
+    setUploadStatus("Загружаю…", false);
+    try {
+      const fd = new FormData();
+      fd.append("file", file, file.name || "backup.json");
+      const data = await postCalendar("/wife-calendar/import", fd);
+      await applyCalendarPayload(data, "");
+    } catch (err) {
+      setUploadStatus(String(err?.message || err), true);
+    } finally {
+      state.uploadBusy = false;
+      renderUploadPanel();
+    }
+  }
+
+  async function undoPrevious() {
+    if (state.uploadBusy || !state.canUndo) return;
+    state.uploadBusy = true;
+    renderUploadPanel();
+    setUploadStatus("Возвращаю прошлый…", false);
+    try {
+      const data = await postCalendar("/wife-calendar/undo");
+      await applyCalendarPayload(data, "");
+    } catch (err) {
+      setUploadStatus(String(err?.message || err), true);
+    } finally {
+      state.uploadBusy = false;
+      renderUploadPanel();
+    }
+  }
+
   function renderMonthScreen() {
     renderYearPicker();
     renderMonthGrid();
     renderMonthAgenda();
+    renderUploadPanel();
   }
 
   async function openMonthFromHome() {
@@ -556,6 +780,7 @@
       ensureLoaded(false).then(() => renderMonthScreen());
     } else {
       state.yearPickerOpen = false;
+      closeConfirm();
       if (yearPicker) {
         yearPicker.hidden = true;
         yearPicker.innerHTML = "";
@@ -589,6 +814,9 @@
     setElHidden = deps.setElHidden || setElHidden;
     setScreen = deps.setScreen || setScreen;
     apiGet = deps.apiGet || apiGet;
+    apiFetch = deps.apiFetch || apiFetch;
+    apiUrl = deps.apiUrl || apiUrl;
+    apiReadJson = deps.apiReadJson || apiReadJson;
     const today = todayIso();
     const d = parseIso(today);
     state.weekStartIso = mondayOf(today);
